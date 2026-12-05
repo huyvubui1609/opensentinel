@@ -2,7 +2,7 @@
 > **Open-Source Edge Surveillance & Mission Control Platform**  
 > Nền tảng giám sát biên thông minh và điều hành tác nghiệp thời gian thực cục bộ, đa nền tảng (Android, Windows Desktop & Web).
 
-[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+[![License: PolyForm Noncommercial 1.0.0](https://img.shields.io/badge/License-PolyForm%20Noncommercial%201.0.0-orange.svg)](LICENSE)
 [![Flutter](https://img.shields.io/badge/Flutter-3.41+-02569B?logo=flutter&logoColor=white)](https://flutter.dev)
 [![Dart](https://img.shields.io/badge/Dart-3.11+-0175C2?logo=dart&logoColor=white)](https://dart.dev)
 [![Platform](https://img.shields.io/badge/Platform-Android%20%7C%20Windows%20%7C%20Web-success)]()
@@ -125,4 +125,4 @@ Dự án được phát triển hoàn toàn phi thương mại vì mục đích 
 ---
 
 ## 📄 Bản quyền (License)
-Phát hành theo giấy phép [MIT License](LICENSE).
+Phát hành theo giấy phép [PolyForm Noncommercial License 1.0.0](LICENSE) - Cho phép tự do sử dụng, nghiên cứu, học tập và phát triển phi thương mại. Nghiêm cấm mọi hình thức sử dụng vì mục đích thương mại hoặc trục lợi tài chính.
