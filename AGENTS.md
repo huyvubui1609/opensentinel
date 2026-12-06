@@ -179,6 +179,7 @@ Since OpenSentinel is maintained as a focused solo project without external cont
    - **Mục tiêu:** Quét toàn bộ repository để tìm bug tiềm ẩn, lỗ hổng hiệu năng, điểm nghẽn chịu tải (CPU/Memory leaks), dead code, rà soát danh sách nợ kỹ thuật (`// shortcut:` ledger) và đối chiếu với 4 chỉ số SMART (O1, O2, O3, O4) trong BRD.
 3. **Bảo mật & Chủ quyền Dữ liệu (Security Gate):**
    - **BẮT BUỘC** chạy `/security-audit` trước khi bàn giao các module mạng/server (đặc biệt là Embedded Signaling Server `shelf`, WebRTC DTLS/SRTP handshake, xác thực BLE và input validation trên DataChannel).
+   - **BẮT BUỘC** kiểm tra vệ sinh `.gitignore` và `git status` trước mỗi lần commit: tuyệt đối không stage/commit file bí mật (`.env*`, `*.pem`, `*.key`, `*.keystore`, `*.jks`, `key.properties`, `local.properties`), file bằng chứng giám sát video/audio (`*.mp4`, `*.h264`, `*.db`) hay cache platform/build.
    - Nếu dự án có tích hợp backend lưu trữ hoặc đồng bộ đám mây sử dụng Supabase, **BẮT BUỘC** kích hoạt `/supabase-security-audit` để kiểm tra RLS (Row-Level Security), secret leakage và trust boundaries.
 4. **Kiểm tra Trải nghiệm & Giao diện (UI/UX Quality Gate):**
    - Kích hoạt `/ui-ux-pro-max` và `/ui-styling` để rà soát tính nhất quán của bảng màu HUD Tactical, độ phản hồi 60 FPS, độ tương phản WCAG AA ($\ge 4.5:1$) và kích thước tap/click target $\ge 44\times 44\text{px}$.

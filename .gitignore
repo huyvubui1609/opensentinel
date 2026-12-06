@@ -43,3 +43,60 @@ app.*.map.json
 /android/app/debug
 /android/app/profile
 /android/app/release
+
+# Android specific
+/android/.gradle/
+/android/local.properties
+/android/captures/
+local.properties
+.gradle/
+*.keystore
+*.jks
+key.properties
+
+# Secrets, Environment & API credentials (Zero-Cloud / Security)
+*.env
+*.env.*
+.env
+.env.*
+*.pem
+*.key
+google-services.json
+GoogleService-Info.plist
+credentials.json
+client_secret*.json
+
+# Windows Desktop build & Visual Studio artifacts
+windows/flutter/ephemeral/
+*.vcxproj.user
+*.suo
+*.user
+
+# macOS & iOS
+ios/Pods/
+ios/.symlinks/
+*.xcworkspace
+*.xcuserdata
+
+# OpenSentinel Evidence, Media & Local DBs
+*.mp4
+*.h264
+*.mkv
+*.avi
+*.wav
+*.aac
+*.db
+*.sqlite
+*.sqlite3
+evidence/
+recordings/
+captures/
+
+# OS Artifacts
+Thumbs.db
+[Dd]esktop.ini
+
+# CodeGraph & Local AI scratches
+.codegraph/
+*.tmp
+*.bak
