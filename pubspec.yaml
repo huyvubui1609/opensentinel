@@ -1,8 +1,8 @@
 name: opensentinel
-description: "A new Flutter project."
-# The following line prevents the package from being accidentally published to
-# pub.dev using `flutter pub publish`. This is preferred for private packages.
-publish_to: 'none' # Remove this line if you wish to publish to pub.dev
+description: "Open-source Edge Surveillance & Mission Control Platform with Zero-Cloud local WebRTC streaming, mDNS/BLE discovery, and Drift evidence vault."
+repository: https://github.com/huyvubui1609/opensentinel
+issue_tracker: https://github.com/huyvubui1609/opensentinel/issues
+publish_to: 'none' # Application project - not published to pub.dev
 
 # The following defines the version and build number for your application.
 # A version number is three numbers separated by dots, like 1.2.43
