@@ -121,13 +121,40 @@ opensentinel/lib/
 
 ---
 
-## 6. Codebase Intelligence & Navigation (CodeGraph & Graphify)
+## 6. Codebase Intelligence & Navigation (CodeGraph & Graphify — BẮT BUỘC)
 
-- **CodeGraph (Symbol-Level Navigation):**
-  - Use `codegraph explore "<symbol or question>"` (or `codegraph_explore` MCP tool) **before** grep/find to trace class definitions, method callers, and dynamic dispatch hops.
-  - Keep `.codegraph/` index updated after significant architectural changes.
-- **Graphify (Macro Architecture & Dependencies):**
-  - When evaluating cross-cutting dependencies or refactoring multi-package interactions, query knowledge graphs using `graphify query` or `graphify path`.
+> ⚠️ **TIẾT KIỆM TOKEN & BẢO TOÀN NGỮ CẢNH (MANDATORY TOKEN-SAVING CONSTRAINTS):**  
+> Dự án đã được hệ thống hóa toàn diện bằng **CodeGraph** (AST Symbol-level) và **Graphify** (Macro-Architecture/Community Graph).  
+> **NGHIÊM CẤM** Agent đọc file hàng loạt (`read_file` tràn lan) hoặc dùng shell grep (`Select-String` / `grep`) để mò mẫm code khi chưa tra cứu đồ thị tri thức!
+
+### 🎯 Quy định sử dụng công cụ:
+1. **Tra cứu chi tiết mã nguồn (Symbol-Level Navigation) $\rightarrow$ BẮT BUỘC CodeGraph:**
+   - Khi cần hiểu class, method, callers, callees, DI registration, hay test coverage:
+     - Dùng MCP tool: `codegraph_explore` (trả về code + call paths trong 1 turn duy nhất).
+     - Hoặc CLI: `codegraph explore "<symbol or question>"`, `codegraph callers "<symbol>"`, `codegraph callees "<symbol>"`.
+   - Giảm 90–95% lượng token tiêu thụ so với việc mở đọc thủ công từng file.
+
+2. **Tra cứu kiến trúc tổng thể & quan hệ module (Macro-Architecture) $\rightarrow$ BẮT BUỘC Graphify:**
+   - Khi bước vào tính năng mới, tái cấu trúc hoặc tìm luồng dữ liệu xuyên suốt giữa các domain/data layer:
+     - Dùng CLI: `graphify query "<question or feature>"` (BFS traversal cho ngữ cảnh rộng, DFS cho luồng sâu).
+     - Tìm đường kết nối giữa 2 khái niệm: `graphify path "<NodeA>" "<NodeB>"`.
+     - Hoặc đọc báo cáo tóm tắt kiến trúc tại: `graphify-out/GRAPH_REPORT.md` (phát hiện God nodes, import cycles).
+
+---
+
+### 🔄 Chiến lược Vòng đời Cập nhật (Start vs End of Phase):
+| Giai đoạn | Hành động bắt buộc | Mục đích & Tiết kiệm tài nguyên |
+| :--- | :--- | :--- |
+| **ĐẦU MỖI PHASE** *(Phase Kickoff & Research)* | **CHỈ ĐỌC / QUERY INDEX SẴN CÓ**<br>• Dùng `graphify query` để nắm bức tranh toàn cảnh.<br>• Dùng `codegraph explore` để định vị đúng các symbol cần mở rộng. | **TUYỆT ĐỐI KHÔNG REBUILD.** Tiết kiệm 100% token quét lại toàn bộ repository vì index từ cuối phase trước vẫn hoàn toàn đồng bộ với `main`. |
+| **TRONG KHI LÀM** *(Development)* | Tận dụng index hiện tại.<br>Chỉ chạy `codegraph sync .` khi có đợt refactor cấu trúc file lớn. | Giữ context tập trung vào diff nhỏ nhất (Ponytail mode). |
+| **CUỐI MỖI PHASE** *(Phase Milestone Gate)* | **BẮT BUỘC CHẠY ĐỒNG BỘ:**<br>```powershell<br>codegraph sync .<br>graphify update .<br>``` | **Chốt hạ snapshot kiến trúc:** Cập nhật lại toàn bộ AST và đồ thị phụ thuộc tương ứng với Milestone tag; phát hiện God nodes hoặc architecture drift trước khi đóng Phase. |
+
+---
+
+### 🛡️ 3 Tầng Chốt chặn ép Agent tuân thủ (3-Tier Enforcement):
+1. **Tầng 1 (Antigravity Global Prompt):** Khi tồn tại thư mục `.codegraph/` tại repo root, prompt hệ thống tự động kích hoạt rule: *"reach for CodeGraph BEFORE grep/find or reading files"*.
+2. **Tầng 2 (Project Guidelines `AGENTS.md`):** Điều khoản cấm đọc file hàng loạt tại Mục 6 này.
+3. **Tầng 3 (Git Hook / Quality Script):** Script `tool/pre_commit_check.ps1` kiểm tra tính toàn vẹn của `.codegraph/` và bảo đảm `.gitignore` chặn rò rỉ cache đồ thị ra git history.
 
 ---
 

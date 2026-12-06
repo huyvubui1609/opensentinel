@@ -6,7 +6,7 @@ Write-Host "==========================================" -ForegroundColor Cyan
 # 1. Secret & Sensitive File Leakage Check
 Write-Host "`n[1/4] Checking Git Status for sensitive leaks..." -ForegroundColor Yellow
 $staged = git diff --cached --name-only
-$sensitivePatterns = @('\.env', '\.pem$', '\.key$', '\.keystore$', '\.jks$', 'key\.properties$', 'local\.properties$', 'google-services\.json$', '\.mp4$', '\.h264$', '\.db$', '\.sqlite$')
+$sensitivePatterns = @('\.env', '\.pem$', '\.key$', '\.keystore$', '\.jks$', 'key\.properties$', 'local\.properties$', 'google-services\.json$', '\.mp4$', '\.h264$', '\.db$', '\.sqlite$', '\.codegraph', 'graphify-out')
 
 foreach ($file in $staged) {
     foreach ($pattern in $sensitivePatterns) {

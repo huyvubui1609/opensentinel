@@ -98,5 +98,6 @@ Thumbs.db
 
 # CodeGraph & Local AI scratches
 .codegraph/
+graphify-out/
 *.tmp
 *.bak
