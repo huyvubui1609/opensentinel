@@ -115,7 +115,8 @@ flutter pub get
 ---
 
 ## 📜 Tài liệu chi tiết (Documentation)
-Xem toàn bộ đặc tả yêu cầu nghiệp vụ, chỉ số NFR và luồng hệ thống tại: [Tài liệu BRD](docs/BRD.md).
+* [Tài liệu Yêu cầu Nghiệp vụ (BRD v1.1.0)](docs/BRD.md) - Đặc tả yêu cầu, NFR và Bảng quyết định công nghệ.
+* [Kế hoạch Thực thi Step-by-Step (Master Roadmap)](docs/ROADMAP.md) - Chi tiết các bước thực hiện theo từng Phase (Phase 0 đến Phase 3).
 
 ---
 

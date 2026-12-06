@@ -1,0 +1,214 @@
+# AGENTS.md — OpenSentinel Platform
+
+> **Operating guidelines and development rules for AI Agents working on `opensentinel`.**  
+> Every interaction, architectural proposal, and code modification must strictly adhere to the standards outlined below.
+
+---
+
+## 1. Project Vision & Core Principles
+
+**OpenSentinel** is an open-source, non-commercial (PolyForm Noncommercial 1.0.0) **Edge Surveillance & Mission Control Platform**. It repurposes aging Android smartphones into intelligent, low-power **Edge Nodes** (cameras & environmental sensors) paired seamlessly with a **Windows Desktop Command Center** and a lightweight **Web Field Monitor** over local networks.
+
+### ⚠️ Strict Architectural Commandments:
+1. **Zero-Cloud & Absolute Data Sovereignty (NFR-04):**
+   - **Never** route video, audio, or telemetry frames through third-party cloud servers or external STUN/TURN relays.
+   - All communications must resolve strictly within the local area network (LAN / Ad-hoc Wi-Fi Hotspot) over peer-to-peer WebRTC encrypted with DTLS/SRTP.
+2. **Ultra-Low Latency Direct Pipeline (< 200ms - Objective O1):**
+   - Stream video via WebRTC RTP directly from device to console.
+   - Run an **Embedded HTTP/WebSocket Signaling Server** directly on the Android Edge Node (`shelf`) so clients can handshake without external brokers.
+3. **Zero-Config LAN Discovery (< 3s - Objective O2):**
+   - Automatically broadcast and discover services using mDNS/DNS-SD (`_opensentinel._tcp` via `nsd`) and proximity BLE. Manual IP input is strictly a dev fallback.
+4. **Non-Blocking Main Thread & Dart Isolates (NFR-03):**
+   - **Never** compute heavy operations (RTP stats parsing, frame differencing, MP4 encoding, disk I/O) on the Flutter Main UI Thread.
+   - Strictly offload compute workloads to dedicated **Dart Isolates** (`compute` / `Isolate.spawn`) to preserve 60 FPS UI responsiveness.
+5. **Clean Architecture & Decoupled Hardware (NFR-06 & NFR-07):**
+   - Enforce clean separation across **Domain** (Pure Dart Entities & Use Cases), **Data** (WebRTC/BLE/mDNS Drivers & Repositories), and **Presentation** (`flutter_bloc` Event-State streams).
+   - All hardware modules must be injected via `get_it` + `injectable` to guarantee testability with mocks without physical devices.
+
+---
+
+## 2. Coding Philosophy (Ponytail — Lazy Senior Dev Mode)
+
+Adopt the **Ponytail** engineering ethos: *The best code is the code never written. Solve the entire problem with the minimum amount of new code.*
+
+- **YAGNI (You Aren't Gonna Need It):** Reject speculative code, over-abstracted wrappers, and unnecessary abstractions when standard Flutter/Dart libraries suffice.
+- **Shortest Working Diff:** Aim for the minimal diff that completely satisfies the scope—including updating affected callers, tests, and configurations.
+- **No Speculative Code:** Avoid premature optimization, unused options, or "for-later" helpers nobody asked for.
+- **Explicit Shortcut Tracking:** If an intentional shortcut or interim limitation is taken, always tag it with:
+  `// shortcut: <known limit>, <when to upgrade>`
+- **Concise Reporting:** Conclude every response with 1–2 plain sentences stating what was skipped or unverified and any technical risk the user must know.
+
+---
+
+## 3. UI/UX Standards (Tactical Mission Control HUD)
+
+The visual design system of OpenSentinel reflects a mission-critical, professional command center:
+
+1. **Tactical Dark Theme (HUD Palette):**
+   - Background: `#0B0F19` (Deep Obsidian / Space Cadet).
+   - Surface / Card: `#111827` (Rich Graphite).
+   - Accents: `#10B981` (Sentinel Emerald for active feeds) & `#3B82F6` (Electric Blue for discovery).
+   - Warning / Alert: `#EF4444` (Crimson Red for sirens/errors) & `#F59E0B` (Amber for degraded bitrate).
+   - Typography: Monospaced figures (Roboto Mono / JetBrains Mono) for timestamps, FPS, bitrate, and telemetry meters.
+2. **Multi-View Responsiveness (Desktop):**
+   - Support seamless transitions between $1\times 1$ Focus View, $2\times 2$ Grid, and Multi-Feed Grid with zero dropped frames.
+   - Maintain a minimum interactive touch/click target of **44×44px** for all hardware control actuators (Torch, Camera Switch, Siren).
+3. **On-Screen Display (OSD Overlay):**
+   - Semi-transparent HUD overlay on video tiles with dynamic color coding:
+     - FPS: Green ($\ge 28$), Amber ($15–27$), Red ($< 15$).
+     - Latency (RTT): Green ($< 200\text{ms}$), Amber ($200–500\text{ms}$), Red ($> 500\text{ms}$).
+4. **Accessibility (WCAG AA):**
+   - Text contrast ratio must meet or exceed **4.5:1** against dark surveillance surfaces.
+
+---
+
+## 4. Cross-Platform Capability Routing Matrix
+
+A single Flutter codebase powers all 3 operational roles:
+
+| Platform | Primary System Role | Core Capabilities |
+| :--- | :--- | :--- |
+| **Android** | **Edge Node (Camera / Sensor)** | Hardware Camera/Mic capture, Embedded Local Signaling Server (`shelf`), mDNS Advertiser (`_opensentinel._tcp`), BLE Peripheral Advertiser, Hardware Actuators (Flash/Torch, Front/Back switch, Siren, Zoom), Black Screen Battery Saver mode. |
+| **Windows** | **Command Center Console** | mDNS Scanner (`nsd`), BLE Central Scanner (`universal_ble` / `win_ble`), Multi-stream WebRTC Receiver (1x1, 2x2, Focus), Telemetry HUD (FPS, Latency, Bitrate), MP4 Evidence Recording, SQLite Local Database (`sqflite_common_ffi`). |
+| **Web** | **Field Monitor (Browser)** | Zero-install lightweight viewer, URL-parameter auto-connect, WebRTC video render via HTML5 Video element. |
+
+### Role Resolution Rules:
+```dart
+import 'dart:io' show Platform;
+import 'package:flutter/foundation.dart' show kIsWeb;
+
+AppRole resolveDefaultRole() {
+  if (kIsWeb) return AppRole.fieldMonitor;
+  if (Platform.isAndroid) return AppRole.edgeNode;
+  if (Platform.isWindows) return AppRole.commandCenter;
+  return AppRole.commandCenter; // Fallback
+}
+```
+*Always provide a manual Role Switcher in debug builds or app settings for multi-instance emulator testing.*
+
+---
+
+## 5. Architectural Directory Layout
+
+```text
+opensentinel/lib/
+├── core/
+│   ├── constants/             # Default ports (8888), Service UUIDs, Network timeouts
+│   ├── di/                    # injection.dart, injection.config.dart (get_it + injectable)
+│   ├── errors/                # Failure, Exception definitions
+│   ├── network/               # Local IP resolver, network state tracker
+│   ├── platform/              # PlatformDetector & Role definitions
+│   ├── theme/                 # SentinelTheme (Tactical Dark HUD)
+│   └── utils/                 # Loggers, Isolates runner helpers
+├── features/
+│   ├── app_role/              # Role Cubit & Multiplatform shell navigation
+│   ├── discovery/             # mDNS (nsd) & BLE (universal_ble/win_ble)
+│   │   ├── domain/            # Entities, IDiscoveryRepository, Use Cases
+│   │   ├── data/              # NsdDiscoveryDataSource, BleDataSource
+│   │   └── presentation/      # NodeListBloc, DiscoveryRadarWidget
+│   ├── streaming/             # WebRTC PeerConnection, MediaStream, Local Signaling
+│   │   ├── domain/            # StreamSession, IWebRtcRepository, Use Cases
+│   │   ├── data/              # WebRtcMediaDataSource, LocalSignalingServer
+│   │   └── presentation/      # StreamingBloc, MultiViewGrid, OsdOverlayWidget
+│   ├── telemetry/             # WebRTC DataChannel remote control & device stats
+│   │   ├── domain/            # TelemetryMessage, ActuatorCommand, Use Cases
+│   │   └── presentation/      # ActuatorToolbarWidget, BatteryThermalBadge
+│   └── local_storage/         # SQLite Evidence DB & Local MP4 Recorder
+│       ├── domain/            # EvidenceLog, IStorageRepository
+│       └── data/              # SqliteDatabaseHelper, EvidenceFileDataSource
+└── main.dart                  # Application bootstrap & dependency injection init
+```
+
+---
+
+## 6. Codebase Intelligence & Navigation (CodeGraph & Graphify)
+
+- **CodeGraph (Symbol-Level Navigation):**
+  - Use `codegraph explore "<symbol or question>"` (or `codegraph_explore` MCP tool) **before** grep/find to trace class definitions, method callers, and dynamic dispatch hops.
+  - Keep `.codegraph/` index updated after significant architectural changes.
+- **Graphify (Macro Architecture & Dependencies):**
+  - When evaluating cross-cutting dependencies or refactoring multi-package interactions, query knowledge graphs using `graphify query` or `graphify path`.
+
+---
+
+## 7. Verification & Quality Assurance Workflow
+
+Before signing off on any code change or finishing a task, execute the quality gate:
+
+```powershell
+flutter analyze
+flutter test
+```
+
+- **Zero-Tolerance Quality Gate:** `flutter analyze` must pass with **0 errors and 0 warnings** (`No issues found!`).
+- **Self-Checking Logic:** Every non-trivial logic block (Signaling JSON parser, DataChannel command deserializer, Telemetry stats math, SQLite schema migration) must have a focused unit test.
+- **DI Code Generation:** Whenever modifying `@injectable` annotations, execute:
+  ```powershell
+  dart run build_runner build --delete-conflicting-outputs
+  ```
+
+### 🌿 Solo Git Workflow (Trunk-Based, Spikes & Milestone Tags)
+
+Since OpenSentinel is maintained as a focused solo project without external contributors, reject complex GitFlow, intermediate `develop` branches, and self-approved Pull Requests (YAGNI):
+
+1. **Trunk-Based on `main`:**
+   - Commit directly to `main` as soon as a task/feature passes the Quality Gate (`flutter analyze` + `flutter test`).
+   - Use clear conventional commit messages:
+     - `feat(phase-0): setup clean architecture and di foundation`
+     - `feat(discovery): implement mdns local node advertising`
+     - `fix(streaming): resolve webrtc rtp frame drop on windows`
+2. **Spike Branches for High-Risk Exploration:**
+   - When attempting high-risk, volatile prototypes (e.g., C++ Native Assets FFI, raw hardware camera quirks, breaking WebRTC refactors), isolate changes in a temporary spike branch:
+     ```bash
+     git checkout -b spike/<feature-name>
+     ```
+   - **Success:** Fast-forward or squash merge into `main` after passing the quality gate, then delete the spike branch.
+   - **Failure / Dead End:** Discard and delete the branch immediately with zero collateral damage to `main`.
+3. **Milestone Tagging:**
+   - Upon completing each architectural Phase or major deliverable, create an annotated tag:
+     ```bash
+     git tag -a v0.1.0-phase0 -m "Milestone: Phase 0 Architecture Foundation completed"
+     ```
+
+### 🛡️ Mandatory Review & Audit Constraints:
+1. **Sau mỗi lượt code xong (Per-Turn / Per-Change Gate):**
+   - **BẮT BUỘC** thực hiện review theo quy trình `/ponytail-review`.
+   - **Mục tiêu:** Kiểm tra tính đúng đắn của logic, an toàn dữ liệu, tính tinh gọn (Lean/YAGNI), kiểm tra code kết nối (callers/callees) và xác nhận mọi logic rủi ro mới đều có test đi kèm.
+2. **Sau mỗi MVP, Feature hoặc Milestone hoàn thành (Milestone / Release Gate):**
+   - **BẮT BUỘC** thực hiện audit kỹ thuật toàn diện theo `/ponytail-audit`.
+   - **Mục tiêu:** Quét toàn bộ repository để tìm bug tiềm ẩn, lỗ hổng hiệu năng, điểm nghẽn chịu tải (CPU/Memory leaks), dead code, rà soát danh sách nợ kỹ thuật (`// shortcut:` ledger) và đối chiếu với 4 chỉ số SMART (O1, O2, O3, O4) trong BRD.
+3. **Bảo mật & Chủ quyền Dữ liệu (Security Gate):**
+   - **BẮT BUỘC** chạy `/security-audit` trước khi bàn giao các module mạng/server (đặc biệt là Embedded Signaling Server `shelf`, WebRTC DTLS/SRTP handshake, xác thực BLE và input validation trên DataChannel).
+   - Nếu dự án có tích hợp backend lưu trữ hoặc đồng bộ đám mây sử dụng Supabase, **BẮT BUỘC** kích hoạt `/supabase-security-audit` để kiểm tra RLS (Row-Level Security), secret leakage và trust boundaries.
+4. **Kiểm tra Trải nghiệm & Giao diện (UI/UX Quality Gate):**
+   - Kích hoạt `/ui-ux-pro-max` và `/ui-styling` để rà soát tính nhất quán của bảng màu HUD Tactical, độ phản hồi 60 FPS, độ tương phản WCAG AA ($\ge 4.5:1$) và kích thước tap/click target $\ge 44\times 44\text{px}$.
+   - Sử dụng `/generative_ui` khi cần tạo biểu đồ telemetry, widget HTML tương tác hoặc bảng theo dõi trạng thái thiết bị trực quan trong báo cáo.
+
+---
+
+## 8. Installed Plugins, MCP Tools & Specialized Skills Arsenal
+
+AI Agents working on OpenSentinel must proactively leverage the installed toolset:
+
+### A. Flutter & Dart MCP Tools & Skills (`flutter_dart-mcp-server`)
+- **Static Analysis & Formatting:** `dart_fix`, `dart_format`, and skill `dart-run-static-analysis`.
+- **Testing:** `dart-add-unit-test` (repositories, use cases, signaling serialization), `flutter-add-widget-test` (multi-view grid, OSD overlay).
+- **Diagnostics:** `flutter-fix-layout-issues` (solving desktop multi-grid overflow), `dart-fix-runtime-errors`.
+- **Architecture Best Practices:** Follow `flutter-apply-architecture-best-practices` for layered domain/data/presentation decoupling.
+
+### B. Android Device Hub (`android-cli-plugin`)
+- **Edge Node Verification:** Use `android-cli` and `android-device-hub` to mirror and inspect running Android camera instances, check orientation changes, test permission requests, and take screenshots via ADB.
+
+### C. UI/UX Pro Max, UI Styling & Generative UI Arsenal
+- **`/ui-ux-pro-max` (Design Intelligence):** Sử dụng khi thiết kế hoặc audit giao diện HUD, tra cứu bảng màu công nghiệp, 141 nguyên tắc UX di động/desktop, và tỷ lệ tương phản WCAG AA.
+- **`/ui-styling` (Design Tokens & Styling Patterns):** Áp dụng kiến trúc token 3 lớp (primitive $\rightarrow$ semantic $\rightarrow$ component), quy chuẩn typography monospaced cho telemetry meters, và tối ưu hóa layout responsive trên Desktop multi-grid.
+- **`/generative_ui` (Interactive Dashboards & Artifacts):** Tạo các widget HTML/SVG tương tác hiển thị đồ thị RTT/FPS thời gian thực, sơ đồ mạng P2P trực quan hoặc dashboard telemetry sinh động khi tương tác với người dùng.
+
+### D. Security & Trust Boundaries Arsenal
+- **`/security-audit` (Comprehensive Security Audit):**
+  - Quét lỗ hổng bảo mật trên Embedded WebSocket/HTTP server (`shelf`), chống tấn công DoS trong mạng LAN, rà soát buffer overflow khi xử lý frame nhị phân, kiểm tra xác thực DTLS/SRTP và đảm bảo không có rò rỉ dữ liệu ra Internet (Zero-Cloud Enforcer).
+- **`/supabase-security-audit` (Postgres & Supabase Security Audit):**
+  - Kích hoạt khi có module backend hoặc hybrid cloud sync dùng Supabase: audit toàn diện Row-Level Security (RLS), phân quyền multi-tenant, bảo vệ API keys/service_role keys và client-backend trust boundaries.
+
+### E. Gemini API & Docs MCP (`gemini-api_gemini-api-docs`)
+- Reference upstream Google SDK and real-time streaming architectures when evaluating WebRTC/WebSocket patterns.
