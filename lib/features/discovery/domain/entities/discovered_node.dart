@@ -23,5 +23,13 @@ class DiscoveredNode extends Equatable {
   });
 
   @override
-  List<Object?> get props => [id, name, host, port, protocol, isOnline, lastSeen];
+  List<Object?> get props => [
+    id,
+    name,
+    host,
+    port,
+    protocol,
+    isOnline,
+    lastSeen,
+  ];
 }

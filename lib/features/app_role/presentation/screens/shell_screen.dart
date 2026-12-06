@@ -52,7 +52,11 @@ class ShellScreen extends StatelessWidget {
               color: SentinelTheme.surfaceVariant,
               borderRadius: BorderRadius.circular(4),
             ),
-            child: const Icon(Icons.shield_outlined, size: 18, color: SentinelTheme.primary),
+            child: const Icon(
+              Icons.shield_outlined,
+              size: 18,
+              color: SentinelTheme.primary,
+            ),
           ),
           const SizedBox(width: 10),
           const Column(
@@ -86,7 +90,10 @@ class ShellScreen extends StatelessWidget {
             decoration: BoxDecoration(
               color: roleBadgeColor.withValues(alpha: 0.15),
               borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: roleBadgeColor.withValues(alpha: 0.8), width: 1),
+              border: Border.all(
+                color: roleBadgeColor.withValues(alpha: 0.8),
+                width: 1,
+              ),
             ),
             child: Row(
               mainAxisSize: MainAxisSize.min,
@@ -154,9 +161,13 @@ class ShellScreen extends StatelessWidget {
                 child: Row(
                   children: [
                     Icon(
-                      role == state.activeRole ? Icons.radio_button_checked : Icons.radio_button_off,
+                      role == state.activeRole
+                          ? Icons.radio_button_checked
+                          : Icons.radio_button_off,
                       size: 16,
-                      color: role == state.activeRole ? SentinelTheme.primary : SentinelTheme.textMuted,
+                      color: role == state.activeRole
+                          ? SentinelTheme.primary
+                          : SentinelTheme.textMuted,
                     ),
                     const SizedBox(width: 8),
                     Column(
@@ -167,7 +178,9 @@ class ShellScreen extends StatelessWidget {
                           role.displayName,
                           style: TextStyle(
                             fontFamily: 'monospace',
-                            fontWeight: role == state.activeRole ? FontWeight.bold : FontWeight.normal,
+                            fontWeight: role == state.activeRole
+                                ? FontWeight.bold
+                                : FontWeight.normal,
                             color: SentinelTheme.textPrimary,
                           ),
                         ),
@@ -189,7 +202,11 @@ class ShellScreen extends StatelessWidget {
         ),
         IconButton(
           tooltip: 'Reset to auto-detected role',
-          icon: const Icon(Icons.refresh, size: 20, color: SentinelTheme.textSecondary),
+          icon: const Icon(
+            Icons.refresh,
+            size: 20,
+            color: SentinelTheme.textSecondary,
+          ),
           onPressed: () {
             context.read<AppRoleCubit>().resetToDefault();
           },
@@ -198,10 +215,7 @@ class ShellScreen extends StatelessWidget {
       ],
       bottom: PreferredSize(
         preferredSize: const Size.fromHeight(1.0),
-        child: Container(
-          color: SentinelTheme.border,
-          height: 1.0,
-        ),
+        child: Container(color: SentinelTheme.border, height: 1.0),
       ),
     );
   }

@@ -15,6 +15,26 @@ import 'package:injectable/injectable.dart' as _i526;
 
 import '../../features/app_role/presentation/cubit/app_role_cubit.dart'
     as _i898;
+import '../../features/streaming/data/datasources/local_signaling_server.dart'
+    as _i489;
+import '../../features/streaming/data/datasources/signaling_client.dart'
+    as _i273;
+import '../../features/streaming/data/datasources/webrtc_media_data_source.dart'
+    as _i193;
+import '../../features/streaming/data/datasources/webrtc_stats_isolate_engine.dart'
+    as _i165;
+import '../../features/streaming/data/repositories/webrtc_repository_impl.dart'
+    as _i232;
+import '../../features/streaming/domain/repositories/streaming_repository.dart'
+    as _i631;
+import '../../features/streaming/domain/usecases/connect_to_peer_use_case.dart'
+    as _i623;
+import '../../features/streaming/domain/usecases/start_broadcasting_use_case.dart'
+    as _i78;
+import '../../features/streaming/domain/usecases/stop_streaming_use_case.dart'
+    as _i851;
+import '../../features/streaming/presentation/bloc/streaming_bloc.dart'
+    as _i279;
 import '../network/network_info.dart' as _i932;
 import '../platform/platform_detector.dart' as _i680;
 
@@ -25,12 +45,48 @@ extension GetItInjectableX on _i174.GetIt {
     _i526.EnvironmentFilter? environmentFilter,
   }) {
     final gh = _i526.GetItHelper(this, environment, environmentFilter);
+    gh.factory<_i273.SignalingClient>(() => _i273.SignalingClient());
+    gh.factory<_i165.WebRtcStatsIsolateEngine>(
+      () => _i165.WebRtcStatsIsolateEngine(),
+    );
+    gh.lazySingleton<_i489.LocalSignalingServer>(
+      () => _i489.LocalSignalingServer(),
+    );
+    gh.lazySingleton<_i193.WebRtcMediaDataSource>(
+      () => _i193.WebRtcMediaDataSource(),
+    );
+    gh.lazySingleton<_i631.IWebRtcRepository>(
+      () => _i232.WebRtcRepositoryImpl(
+        mediaDataSource: gh<_i193.WebRtcMediaDataSource>(),
+        signalingServer: gh<_i489.LocalSignalingServer>(),
+        signalingClient: gh<_i273.SignalingClient>(),
+        statsEngine: gh<_i165.WebRtcStatsIsolateEngine>(),
+      ),
+    );
     gh.lazySingleton<_i680.PlatformDetector>(
       () => const _i680.PlatformDetectorImpl(),
     );
     gh.lazySingleton<_i932.NetworkInfo>(() => _i932.NetworkInfoImpl());
     gh.factory<_i898.AppRoleCubit>(
       () => _i898.AppRoleCubit(gh<_i680.PlatformDetector>()),
+    );
+    gh.factory<_i623.ConnectToPeerUseCase>(
+      () => _i623.ConnectToPeerUseCase(gh<_i631.IWebRtcRepository>()),
+    );
+    gh.factory<_i78.StartBroadcastingUseCase>(
+      () => _i78.StartBroadcastingUseCase(gh<_i631.IWebRtcRepository>()),
+    );
+    gh.factory<_i851.StopStreamingUseCase>(
+      () => _i851.StopStreamingUseCase(gh<_i631.IWebRtcRepository>()),
+    );
+    gh.factory<_i279.StreamingBloc>(
+      () => _i279.StreamingBloc(
+        repository: gh<_i631.IWebRtcRepository>(),
+        startBroadcastingUseCase: gh<_i78.StartBroadcastingUseCase>(),
+        connectToPeerUseCase: gh<_i623.ConnectToPeerUseCase>(),
+        stopStreamingUseCase: gh<_i851.StopStreamingUseCase>(),
+        networkInfo: gh<_i932.NetworkInfo>(),
+      ),
     );
     return this;
   }

@@ -8,9 +8,12 @@ int _fibonacci(int n) {
 
 void main() {
   group('IsolateHelper (NFR-03)', () {
-    test('runCompute offloads compute workload and returns correct value', () async {
-      final result = await IsolateHelper.runCompute(_fibonacci, 10);
-      expect(result, equals(55));
-    });
+    test(
+      'runCompute offloads compute workload and returns correct value',
+      () async {
+        final result = await IsolateHelper.runCompute(_fibonacci, 10);
+        expect(result, equals(55));
+      },
+    );
   });
 }

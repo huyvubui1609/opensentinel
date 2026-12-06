@@ -39,5 +39,10 @@ class AppRoleState extends Equatable {
   }
 
   @override
-  List<Object?> get props => [activeRole, detectedRole, isAutoDetected, platformName];
+  List<Object?> get props => [
+    activeRole,
+    detectedRole,
+    isAutoDetected,
+    platformName,
+  ];
 }

@@ -18,11 +18,17 @@ class FieldMonitorHudView extends StatelessWidget {
             decoration: BoxDecoration(
               color: SentinelTheme.surface,
               borderRadius: BorderRadius.circular(8),
-              border: Border.all(color: SentinelTheme.secondary.withValues(alpha: 0.5)),
+              border: Border.all(
+                color: SentinelTheme.secondary.withValues(alpha: 0.5),
+              ),
             ),
             child: Row(
               children: [
-                const Icon(Icons.public, size: 16, color: SentinelTheme.secondary),
+                const Icon(
+                  Icons.public,
+                  size: 16,
+                  color: SentinelTheme.secondary,
+                ),
                 const SizedBox(width: 10),
                 const Expanded(
                   child: Text(
@@ -36,7 +42,10 @@ class FieldMonitorHudView extends StatelessWidget {
                   ),
                 ),
                 Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 4,
+                  ),
                   decoration: BoxDecoration(
                     color: SentinelTheme.surfaceVariant,
                     borderRadius: BorderRadius.circular(4),

@@ -10,9 +10,9 @@ class MockCustomPlatformDetector implements PlatformDetector {
     bool isAndroid = false,
     bool isWindows = false,
     bool isWeb = false,
-  })  : _isAndroid = isAndroid,
-        _isWindows = isWindows,
-        _isWeb = isWeb;
+  }) : _isAndroid = isAndroid,
+       _isWindows = isWindows,
+       _isWeb = isWeb;
 
   @override
   bool get isAndroid => _isAndroid;

@@ -20,11 +20,11 @@ class EvidenceLog extends Equatable {
 
   @override
   List<Object?> get props => [
-        incidentId,
-        nodeId,
-        timestamp,
-        filePath,
-        eventType,
-        metadata,
-      ];
+    incidentId,
+    nodeId,
+    timestamp,
+    filePath,
+    eventType,
+    metadata,
+  ];
 }

@@ -20,11 +20,11 @@ class TelemetryMessage extends Equatable {
 
   @override
   List<Object?> get props => [
-        nodeId,
-        timestamp,
-        batteryLevel,
-        isCharging,
-        temperatureCelsius,
-        isWakelockActive,
-      ];
+    nodeId,
+    timestamp,
+    batteryLevel,
+    isCharging,
+    temperatureCelsius,
+    isWakelockActive,
+  ];
 }

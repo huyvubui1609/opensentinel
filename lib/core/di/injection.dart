@@ -9,6 +9,8 @@ final GetIt getIt = GetIt.instance;
   preferRelativeImports: true,
   asExtension: true,
 )
-Future<void> configureDependencies({String environment = Environment.dev}) async {
+Future<void> configureDependencies({
+  String environment = Environment.dev,
+}) async {
   getIt.init(environment: environment);
 }

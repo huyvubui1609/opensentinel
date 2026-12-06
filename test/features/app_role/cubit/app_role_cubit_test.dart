@@ -59,7 +59,10 @@ void main() {
     });
 
     test('resetToDefault resets manual override back to detected role', () {
-      final detector = StubDetector(PlatformRole.commandCenter, 'Windows Desktop');
+      final detector = StubDetector(
+        PlatformRole.commandCenter,
+        'Windows Desktop',
+      );
       final cubit = AppRoleCubit(detector);
 
       cubit.switchRole(PlatformRole.fieldMonitor);

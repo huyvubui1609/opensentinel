@@ -6,17 +6,29 @@ class SentinelTheme {
   const SentinelTheme._();
 
   // Tactical HUD Color Palette (AGENTS.md Section 3)
-  static const Color background = Color(0xFF0B0F19); // Deep Obsidian / Space Cadet
+  static const Color background = Color(
+    0xFF0B0F19,
+  ); // Deep Obsidian / Space Cadet
   static const Color surface = Color(0xFF111827); // Rich Graphite Surface
-  static const Color surfaceVariant = Color(0xFF1F2937); // Border / Card Variant
-  static const Color primary = Color(0xFF10B981); // Sentinel Emerald (Active / Healthy)
+  static const Color surfaceVariant = Color(
+    0xFF1F2937,
+  ); // Border / Card Variant
+  static const Color primary = Color(
+    0xFF10B981,
+  ); // Sentinel Emerald (Active / Healthy)
   static const Color primaryDim = Color(0xFF065F46); // Deep Emerald
   static const Color secondary = Color(0xFF06B6D4); // Tactical Cyan Accent
   static const Color info = Color(0xFF3B82F6); // Electric Blue for Discovery
-  static const Color error = Color(0xFFEF4444); // Crimson Red (Sirens / Breach / Errors)
-  static const Color warning = Color(0xFFF59E0B); // Amber (Degraded Bitrate / Warning)
+  static const Color error = Color(
+    0xFFEF4444,
+  ); // Crimson Red (Sirens / Breach / Errors)
+  static const Color warning = Color(
+    0xFFF59E0B,
+  ); // Amber (Degraded Bitrate / Warning)
 
-  static const Color textPrimary = Color(0xFFF9FAFB); // High-contrast White (Contrast > 15:1 WCAG AA)
+  static const Color textPrimary = Color(
+    0xFFF9FAFB,
+  ); // High-contrast White (Contrast > 15:1 WCAG AA)
   static const Color textSecondary = Color(0xFF9CA3AF); // Muted Gray
   static const Color textMuted = Color(0xFF6B7280); // Faint Slate
   static const Color border = Color(0xFF1F2937);

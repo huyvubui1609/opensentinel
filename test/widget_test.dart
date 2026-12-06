@@ -10,7 +10,9 @@ void main() {
     }
   });
 
-  testWidgets('OpenSentinel startup and HUD smoke test', (WidgetTester tester) async {
+  testWidgets('OpenSentinel startup and HUD smoke test', (
+    WidgetTester tester,
+  ) async {
     await tester.pumpWidget(const OpenSentinelApp());
     await tester.pumpAndSettle();
 

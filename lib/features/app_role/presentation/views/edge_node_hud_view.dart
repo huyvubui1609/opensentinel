@@ -1,183 +1,292 @@
 import 'package:flutter/material.dart';
-import '../../../../core/constants/app_constants.dart';
-import '../../../../core/theme/sentinel_theme.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:flutter_webrtc/flutter_webrtc.dart';
 
-/// Tactical HUD View for Android / Edge Nodes.
+import '../../../../core/constants/app_constants.dart';
+import '../../../../core/di/injection.dart';
+import '../../../../core/theme/sentinel_theme.dart';
+import '../../../streaming/presentation/bloc/streaming_bloc.dart';
+import '../../../streaming/presentation/bloc/streaming_event.dart';
+import '../../../streaming/presentation/bloc/streaming_state.dart';
+import '../../../streaming/presentation/widgets/sentinel_osd_overlay.dart';
+
+/// Tactical HUD View for Android / Edge Nodes (NFR-04, NFR-07, Task 1.1 & Task 1.2).
 class EdgeNodeHudView extends StatelessWidget {
   const EdgeNodeHudView({super.key});
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.all(16.0),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          // Status Header
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-            decoration: BoxDecoration(
-              color: SentinelTheme.surface,
-              borderRadius: BorderRadius.circular(8),
-              border: Border.all(color: SentinelTheme.primaryDim),
-            ),
-            child: Row(
-              children: [
-                Container(
-                  width: 10,
-                  height: 10,
-                  decoration: const BoxDecoration(
-                    color: SentinelTheme.primary,
-                    shape: BoxShape.circle,
-                  ),
-                ),
-                const SizedBox(width: 12),
-                const Expanded(
-                  child: Text(
-                    'NODE READY // LOCAL BROADCASTER',
-                    style: TextStyle(
-                      fontFamily: 'monospace',
-                      color: SentinelTheme.primary,
-                      fontWeight: FontWeight.bold,
-                      letterSpacing: 1.0,
-                    ),
-                  ),
-                ),
-                Text(
-                  'PORT :${AppConstants.defaultSignalingPort}',
-                  style: const TextStyle(
-                    fontFamily: 'monospace',
-                    color: SentinelTheme.textSecondary,
-                    fontSize: 12,
-                  ),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 16),
+    return BlocProvider<StreamingBloc>(
+      create: (_) => getIt<StreamingBloc>(),
+      child: const _EdgeNodeHudBody(),
+    );
+  }
+}
 
-          // Viewfinder / Stream Placeholder
-          Expanded(
-            child: Container(
-              decoration: BoxDecoration(
-                color: Colors.black,
-                borderRadius: BorderRadius.circular(8),
-                border: Border.all(color: SentinelTheme.border),
-              ),
-              child: Stack(
-                alignment: Alignment.center,
-                children: [
-                  // Tactical crosshair overlay
-                  CustomPaint(
-                    size: Size.infinite,
-                    painter: _TacticalCrosshairPainter(),
-                  ),
-                  Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(
-                        Icons.videocam_outlined,
-                        size: 48,
-                        color: SentinelTheme.primary.withValues(alpha: 0.8),
+class _EdgeNodeHudBody extends StatelessWidget {
+  const _EdgeNodeHudBody();
+
+  @override
+  Widget build(BuildContext context) {
+    return BlocBuilder<StreamingBloc, StreamingState>(
+      builder: (context, state) {
+        final isBroadcasting =
+            state is SignalingWaiting ||
+            (state is ConnectedLive && state.isBroadcaster);
+        final String statusText;
+        final String ipText;
+        final Color statusColor;
+
+        if (state is SignalingWaiting) {
+          statusText = 'SERVER RUNNING // WAITING FOR PEER';
+          ipText = '${state.localIp}:${state.port}';
+          statusColor = SentinelTheme.primary;
+        } else if (state is ConnectedLive) {
+          statusText = 'P2P PEER CONNECTED // STREAMING LIVE';
+          ipText = 'PORT :${AppConstants.defaultSignalingPort}';
+          statusColor = SentinelTheme.primary;
+        } else if (state is ConnectionFailed) {
+          statusText = 'ERROR: ${state.errorMessage}';
+          ipText = 'OFFLINE';
+          statusColor = SentinelTheme.error;
+        } else {
+          statusText = 'STANDBY // READY TO BROADCAST';
+          ipText = 'PORT :${AppConstants.defaultSignalingPort}';
+          statusColor = SentinelTheme.warning;
+        }
+
+        RTCVideoRenderer? activeRenderer;
+        if (state is SignalingWaiting) {
+          activeRenderer = state.localRenderer;
+        } else if (state is ConnectedLive && state.isBroadcaster) {
+          activeRenderer = state.renderer;
+        }
+
+        return Padding(
+          padding: const EdgeInsets.all(16.0),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              // Status Header
+              Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: 12,
+                ),
+                decoration: BoxDecoration(
+                  color: SentinelTheme.surface,
+                  borderRadius: BorderRadius.circular(8),
+                  border: Border.all(color: statusColor.withValues(alpha: 0.5)),
+                ),
+                child: Row(
+                  children: [
+                    Container(
+                      width: 10,
+                      height: 10,
+                      decoration: BoxDecoration(
+                        color: statusColor,
+                        shape: BoxShape.circle,
                       ),
-                      const SizedBox(height: 8),
-                      const Text(
-                        'CAMERA FEED STANDBY',
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Text(
+                        statusText,
                         style: TextStyle(
                           fontFamily: 'monospace',
-                          color: SentinelTheme.textPrimary,
+                          color: statusColor,
                           fontWeight: FontWeight.bold,
-                          letterSpacing: 1.5,
-                        ),
-                      ),
-                      const SizedBox(height: 4),
-                      const Text(
-                        'Awaiting WebRTC Peer Offer...',
-                        style: TextStyle(
-                          fontFamily: 'monospace',
-                          color: SentinelTheme.textMuted,
+                          letterSpacing: 0.8,
                           fontSize: 12,
                         ),
+                        overflow: TextOverflow.ellipsis,
                       ),
-                    ],
-                  ),
-                  // HUD corner tags
-                  const Positioned(
-                    top: 12,
-                    left: 12,
-                    child: Text(
-                      'REC [IDLE]  FPS: 30',
-                      style: TextStyle(
+                    ),
+                    const SizedBox(width: 8),
+                    Text(
+                      ipText,
+                      style: const TextStyle(
                         fontFamily: 'monospace',
-                        color: SentinelTheme.warning,
+                        color: SentinelTheme.textSecondary,
                         fontSize: 11,
                         fontWeight: FontWeight.bold,
                       ),
                     ),
-                  ),
-                  const Positioned(
-                    bottom: 12,
-                    left: 12,
-                    child: Text(
-                      'RES: 1080p | CODEC: H.264',
-                      style: TextStyle(
-                        fontFamily: 'monospace',
-                        color: SentinelTheme.textSecondary,
-                        fontSize: 11,
+                  ],
+                ),
+              ),
+              const SizedBox(height: 12),
+
+              // Action Toolbar
+              Row(
+                children: [
+                  Expanded(
+                    child: ElevatedButton.icon(
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: isBroadcasting
+                            ? SentinelTheme.error
+                            : SentinelTheme.primary,
                       ),
-                    ),
-                  ),
-                  const Positioned(
-                    bottom: 12,
-                    right: 12,
-                    child: Text(
-                      'PWR: WAKELOCK ON',
-                      style: TextStyle(
-                        fontFamily: 'monospace',
-                        color: SentinelTheme.primary,
-                        fontSize: 11,
+                      onPressed: () {
+                        if (isBroadcasting) {
+                          context.read<StreamingBloc>().add(
+                            const StopStreamRequested(),
+                          );
+                        } else {
+                          context.read<StreamingBloc>().add(
+                            const StartBroadcastingRequested(),
+                          );
+                        }
+                      },
+                      icon: Icon(
+                        isBroadcasting ? Icons.stop : Icons.sensors,
+                        size: 16,
+                      ),
+                      label: Text(
+                        isBroadcasting
+                            ? 'STOP BROADCASTING'
+                            : 'START EMBEDDED BROADCASTER',
                       ),
                     ),
                   ),
                 ],
               ),
-            ),
-          ),
-          const SizedBox(height: 16),
+              const SizedBox(height: 12),
 
-          // Telemetry status strip
-          Row(
-            children: [
+              // Viewfinder / Stream Display
               Expanded(
-                child: _MetricCard(
-                  label: 'BATTERY',
-                  value: '100% (AC)',
-                  icon: Icons.battery_charging_full,
-                  accentColor: SentinelTheme.primary,
+                child: Container(
+                  decoration: BoxDecoration(
+                    color: Colors.black,
+                    borderRadius: BorderRadius.circular(8),
+                    border: Border.all(color: SentinelTheme.border),
+                  ),
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(8),
+                    child: Stack(
+                      alignment: Alignment.center,
+                      children: [
+                        if (isBroadcasting && activeRenderer != null) ...[
+                          RTCVideoView(
+                            activeRenderer,
+                            mirror: false,
+                            objectFit: RTCVideoViewObjectFit
+                                .RTCVideoViewObjectFitContain,
+                          ),
+                          if (state is ConnectedLive)
+                            SentinelOsdOverlay(
+                              nodeName: 'EDGE // LOCAL CAMERA',
+                              telemetry: state.telemetry,
+                              isLive: true,
+                            )
+                          else
+                            Positioned(
+                              top: 12,
+                              left: 12,
+                              child: Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 8,
+                                  vertical: 4,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: SentinelTheme.surface.withValues(
+                                    alpha: 0.85,
+                                  ),
+                                  borderRadius: BorderRadius.circular(4),
+                                  border: Border.all(
+                                    color: SentinelTheme.border,
+                                  ),
+                                ),
+                                child: const Text(
+                                  'AWAITING PEER OFFER...',
+                                  style: TextStyle(
+                                    fontFamily: 'monospace',
+                                    color: SentinelTheme.warning,
+                                    fontSize: 10,
+                                    fontWeight: FontWeight.bold,
+                                  ),
+                                ),
+                              ),
+                            ),
+                        ] else ...[
+                          CustomPaint(
+                            size: Size.infinite,
+                            painter: _TacticalCrosshairPainter(),
+                          ),
+                          Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(
+                                Icons.videocam_outlined,
+                                size: 48,
+                                color: SentinelTheme.primary.withValues(
+                                  alpha: 0.8,
+                                ),
+                              ),
+                              const SizedBox(height: 8),
+                              const Text(
+                                'CAMERA FEED STANDBY',
+                                style: TextStyle(
+                                  fontFamily: 'monospace',
+                                  color: SentinelTheme.textPrimary,
+                                  fontWeight: FontWeight.bold,
+                                  letterSpacing: 1.5,
+                                ),
+                              ),
+                              const SizedBox(height: 4),
+                              const Text(
+                                'Click "Start Embedded Broadcaster" above to begin LAN stream',
+                                style: TextStyle(
+                                  fontFamily: 'monospace',
+                                  color: SentinelTheme.textMuted,
+                                  fontSize: 11,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
                 ),
               ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: _MetricCard(
-                  label: 'THERMAL',
-                  value: 'NORMAL 34°C',
-                  icon: Icons.thermostat_outlined,
-                  accentColor: SentinelTheme.secondary,
-                ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: _MetricCard(
-                  label: 'NETWORK',
-                  value: 'WIFI 5GHz',
-                  icon: Icons.wifi,
-                  accentColor: SentinelTheme.primary,
-                ),
+              const SizedBox(height: 12),
+
+              // Telemetry status strip
+              Row(
+                children: [
+                  Expanded(
+                    child: _MetricCard(
+                      label: 'BATTERY',
+                      value: '100% (AC)',
+                      icon: Icons.battery_charging_full,
+                      accentColor: SentinelTheme.primary,
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: _MetricCard(
+                      label: 'THERMAL',
+                      value: 'NORMAL 34°C',
+                      icon: Icons.thermostat_outlined,
+                      accentColor: SentinelTheme.secondary,
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: _MetricCard(
+                      label: 'NETWORK',
+                      value: 'WIFI LAN',
+                      icon: Icons.wifi,
+                      accentColor: SentinelTheme.primary,
+                    ),
+                  ),
+                ],
               ),
             ],
           ),
-        ],
-      ),
+        );
+      },
     );
   }
 }
@@ -257,17 +366,49 @@ class _TacticalCrosshairPainter extends CustomPainter {
     // Corner brackets
     const bracketSize = 16.0;
     // Top-left
-    canvas.drawLine(const Offset(24, 24), const Offset(24 + bracketSize, 24), paint);
-    canvas.drawLine(const Offset(24, 24), const Offset(24, 24 + bracketSize), paint);
+    canvas.drawLine(
+      const Offset(24, 24),
+      const Offset(24 + bracketSize, 24),
+      paint,
+    );
+    canvas.drawLine(
+      const Offset(24, 24),
+      const Offset(24, 24 + bracketSize),
+      paint,
+    );
     // Top-right
-    canvas.drawLine(Offset(size.width - 24, 24), Offset(size.width - 24 - bracketSize, 24), paint);
-    canvas.drawLine(Offset(size.width - 24, 24), Offset(size.width - 24, 24 + bracketSize), paint);
+    canvas.drawLine(
+      Offset(size.width - 24, 24),
+      Offset(size.width - 24 - bracketSize, 24),
+      paint,
+    );
+    canvas.drawLine(
+      Offset(size.width - 24, 24),
+      Offset(size.width - 24, 24 + bracketSize),
+      paint,
+    );
     // Bottom-left
-    canvas.drawLine(Offset(24, size.height - 24), Offset(24 + bracketSize, size.height - 24), paint);
-    canvas.drawLine(Offset(24, size.height - 24), Offset(24, size.height - 24 - bracketSize), paint);
+    canvas.drawLine(
+      Offset(24, size.height - 24),
+      Offset(24 + bracketSize, size.height - 24),
+      paint,
+    );
+    canvas.drawLine(
+      Offset(24, size.height - 24),
+      Offset(24, size.height - 24 - bracketSize),
+      paint,
+    );
     // Bottom-right
-    canvas.drawLine(Offset(size.width - 24, size.height - 24), Offset(size.width - 24 - bracketSize, size.height - 24), paint);
-    canvas.drawLine(Offset(size.width - 24, size.height - 24), Offset(size.width - 24, size.height - 24 - bracketSize), paint);
+    canvas.drawLine(
+      Offset(size.width - 24, size.height - 24),
+      Offset(size.width - 24 - bracketSize, size.height - 24),
+      paint,
+    );
+    canvas.drawLine(
+      Offset(size.width - 24, size.height - 24),
+      Offset(size.width - 24, size.height - 24 - bracketSize),
+      paint,
+    );
   }
 
   @override

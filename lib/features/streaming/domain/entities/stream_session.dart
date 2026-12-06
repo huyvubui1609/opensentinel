@@ -24,13 +24,13 @@ class StreamSession extends Equatable {
 
   @override
   List<Object?> get props => [
-        sessionId,
-        peerNodeId,
-        isActive,
-        currentFps,
-        rttMs,
-        bitrateKbps,
-        codec,
-        startedAt,
-      ];
+    sessionId,
+    peerNodeId,
+    isActive,
+    currentFps,
+    rttMs,
+    bitrateKbps,
+    codec,
+    startedAt,
+  ];
 }

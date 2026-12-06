@@ -1,46 +1,134 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+
+import '../../../../core/di/injection.dart';
 import '../../../../core/theme/sentinel_theme.dart';
+import '../../../streaming/presentation/bloc/streaming_bloc.dart';
+import '../../../streaming/presentation/views/single_stream_view.dart';
 
 /// Tactical HUD View for Windows Desktop / Command Center.
-class CommandCenterHudView extends StatelessWidget {
+class CommandCenterHudView extends StatefulWidget {
   const CommandCenterHudView({super.key});
 
   @override
-  Widget build(BuildContext context) {
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final isWide = constraints.maxWidth > 900;
+  State<CommandCenterHudView> createState() => _CommandCenterHudViewState();
+}
 
-        return Padding(
-          padding: const EdgeInsets.all(16.0),
-          child: isWide
-              ? Row(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    // Surveillance Grid (Primary Area)
-                    const Expanded(
-                      flex: 3,
-                      child: _SurveillanceGrid(),
-                    ),
-                    const SizedBox(width: 16),
-                    // Operations & Telemetry Sidebar
-                    const SizedBox(
-                      width: 320,
-                      child: _OperationsSidebar(),
-                    ),
-                  ],
-                )
-              : const SingleChildScrollView(
-                  child: Column(
+class _CommandCenterHudViewState extends State<CommandCenterHudView> {
+  bool _is1x1FocusMode = true;
+
+  @override
+  Widget build(BuildContext context) {
+    return BlocProvider<StreamingBloc>(
+      create: (_) => getIt<StreamingBloc>(),
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final isWide = constraints.maxWidth > 900;
+
+          return Padding(
+            padding: const EdgeInsets.all(16.0),
+            child: isWide
+                ? Row(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      SizedBox(height: 480, child: _SurveillanceGrid()),
-                      SizedBox(height: 16),
-                      SizedBox(height: 380, child: _OperationsSidebar()),
+                      // Primary Surveillance Area (Focus 1x1 or Matrix 2x2)
+                      Expanded(flex: 3, child: _buildSurveillanceArea()),
+                      const SizedBox(width: 16),
+                      // Operations & Telemetry Sidebar
+                      const SizedBox(width: 320, child: _OperationsSidebar()),
                     ],
+                  )
+                : SingleChildScrollView(
+                    child: Column(
+                      children: [
+                        SizedBox(height: 520, child: _buildSurveillanceArea()),
+                        const SizedBox(height: 16),
+                        const SizedBox(
+                          height: 380,
+                          child: _OperationsSidebar(),
+                        ),
+                      ],
+                    ),
                   ),
+          );
+        },
+      ),
+    );
+  }
+
+  Widget _buildSurveillanceArea() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        // Mode Selector & Status Header
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+          decoration: BoxDecoration(
+            color: SentinelTheme.surface,
+            borderRadius: BorderRadius.circular(6),
+            border: Border.all(color: SentinelTheme.border),
+          ),
+          child: Row(
+            children: [
+              Icon(
+                _is1x1FocusMode ? Icons.crop_square : Icons.grid_view,
+                size: 16,
+                color: SentinelTheme.primary,
+              ),
+              const SizedBox(width: 8),
+              Text(
+                _is1x1FocusMode
+                    ? 'TACTICAL FOCUS // P2P LIVE STREAM (1x1)'
+                    : 'TACTICAL MATRIX // 4 CAMERAS MONITORED (2x2)',
+                style: const TextStyle(
+                  fontFamily: 'monospace',
+                  color: SentinelTheme.textPrimary,
+                  fontSize: 12,
+                  fontWeight: FontWeight.bold,
                 ),
-        );
-      },
+              ),
+              const Spacer(),
+              // View switcher toggle buttons
+              IconButton(
+                visualDensity: VisualDensity.compact,
+                icon: Icon(
+                  Icons.crop_square,
+                  size: 18,
+                  color: _is1x1FocusMode
+                      ? SentinelTheme.primary
+                      : SentinelTheme.textMuted,
+                ),
+                tooltip: '1x1 Direct Focus View',
+                onPressed: () {
+                  setState(() => _is1x1FocusMode = true);
+                },
+              ),
+              IconButton(
+                visualDensity: VisualDensity.compact,
+                icon: Icon(
+                  Icons.grid_view,
+                  size: 18,
+                  color: !_is1x1FocusMode
+                      ? SentinelTheme.primary
+                      : SentinelTheme.textMuted,
+                ),
+                tooltip: '2x2 Matrix Grid View',
+                onPressed: () {
+                  setState(() => _is1x1FocusMode = false);
+                },
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 12),
+
+        // Main Display Area
+        Expanded(
+          child: _is1x1FocusMode
+              ? const SingleStreamView()
+              : const _SurveillanceGrid(),
+        ),
+      ],
     );
   }
 }
@@ -50,59 +138,31 @@ class _SurveillanceGrid extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        // Grid Controls Bar
-        Container(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-          decoration: BoxDecoration(
-            color: SentinelTheme.surface,
-            borderRadius: BorderRadius.circular(6),
-            border: Border.all(color: SentinelTheme.border),
-          ),
-          child: const Row(
-            children: [
-              Icon(Icons.grid_view, size: 16, color: SentinelTheme.primary),
-              SizedBox(width: 8),
-              Text(
-                'TACTICAL MATRIX // 4 CAMERAS MONITORED',
-                style: TextStyle(
-                  fontFamily: 'monospace',
-                  color: SentinelTheme.textPrimary,
-                  fontSize: 12,
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
-              Spacer(),
-              Text(
-                'STATUS: ARMED',
-                style: TextStyle(
-                  fontFamily: 'monospace',
-                  color: SentinelTheme.primary,
-                  fontSize: 11,
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
-            ],
-          ),
+    return GridView.count(
+      crossAxisCount: 2,
+      mainAxisSpacing: 12,
+      crossAxisSpacing: 12,
+      physics: const NeverScrollableScrollPhysics(),
+      children: const [
+        _FeedSlot(
+          name: 'NODE-01 // SECTOR NORTH',
+          ip: '192.168.1.101',
+          status: 'STANDBY',
         ),
-        const SizedBox(height: 12),
-
-        // 2x2 Grid of Feeds
-        Expanded(
-          child: GridView.count(
-            crossAxisCount: 2,
-            mainAxisSpacing: 12,
-            crossAxisSpacing: 12,
-            physics: const NeverScrollableScrollPhysics(),
-            children: const [
-              _FeedSlot(name: 'NODE-01 // SECTOR NORTH', ip: '192.168.1.101', status: 'STANDBY'),
-              _FeedSlot(name: 'NODE-02 // PERIMETER GATE', ip: '192.168.1.102', status: 'OFFLINE'),
-              _FeedSlot(name: 'NODE-03 // MAIN ENTRY', ip: '192.168.1.103', status: 'STANDBY'),
-              _FeedSlot(name: 'NODE-04 // WAREHOUSE DOCK', ip: '192.168.1.104', status: 'OFFLINE'),
-            ],
-          ),
+        _FeedSlot(
+          name: 'NODE-02 // PERIMETER GATE',
+          ip: '192.168.1.102',
+          status: 'OFFLINE',
+        ),
+        _FeedSlot(
+          name: 'NODE-03 // MAIN ENTRY',
+          ip: '192.168.1.103',
+          status: 'STANDBY',
+        ),
+        _FeedSlot(
+          name: 'NODE-04 // WAREHOUSE DOCK',
+          ip: '192.168.1.104',
+          status: 'OFFLINE',
         ),
       ],
     );
@@ -114,16 +174,14 @@ class _FeedSlot extends StatelessWidget {
   final String ip;
   final String status;
 
-  const _FeedSlot({
-    required this.name,
-    required this.ip,
-    required this.status,
-  });
+  const _FeedSlot({required this.name, required this.ip, required this.status});
 
   @override
   Widget build(BuildContext context) {
     final isOnline = status == 'STANDBY';
-    final accentColor = isOnline ? SentinelTheme.primary : SentinelTheme.textMuted;
+    final accentColor = isOnline
+        ? SentinelTheme.primary
+        : SentinelTheme.textMuted;
 
     return Container(
       decoration: BoxDecoration(
@@ -156,7 +214,6 @@ class _FeedSlot extends StatelessWidget {
               ],
             ),
           ),
-          // Top bar overlay
           Positioned(
             top: 8,
             left: 8,
@@ -233,10 +290,26 @@ class _OperationsSidebar extends StatelessWidget {
               ),
               child: ListView(
                 children: const [
-                  _LogItem(time: '12:00:01', msg: 'Command Center booted.', color: SentinelTheme.primary),
-                  _LogItem(time: '12:00:02', msg: 'Signaling listener bound :8888', color: SentinelTheme.secondary),
-                  _LogItem(time: '12:00:05', msg: 'Local subnet scan initiated.', color: SentinelTheme.textSecondary),
-                  _LogItem(time: '12:00:08', msg: 'Zero active intrusions reported.', color: SentinelTheme.primary),
+                  _LogItem(
+                    time: '12:00:01',
+                    msg: 'Command Center booted.',
+                    color: SentinelTheme.primary,
+                  ),
+                  _LogItem(
+                    time: '12:00:02',
+                    msg: 'WebRTC P2P engine initialized.',
+                    color: SentinelTheme.secondary,
+                  ),
+                  _LogItem(
+                    time: '12:00:05',
+                    msg: 'Ready for LAN signaling handshake.',
+                    color: SentinelTheme.textSecondary,
+                  ),
+                  _LogItem(
+                    time: '12:00:08',
+                    msg: 'Zero active intrusions reported.',
+                    color: SentinelTheme.primary,
+                  ),
                 ],
               ),
             ),
@@ -266,11 +339,7 @@ class _LogItem extends StatelessWidget {
       padding: const EdgeInsets.symmetric(vertical: 2.0),
       child: Text(
         '[$time] $msg',
-        style: TextStyle(
-          fontFamily: 'monospace',
-          fontSize: 10,
-          color: color,
-        ),
+        style: TextStyle(fontFamily: 'monospace', fontSize: 10, color: color),
       ),
     );
   }

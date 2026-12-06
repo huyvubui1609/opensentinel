@@ -22,6 +22,10 @@ class AppConstants {
   static const int maxHealthyLatencyMs = 200;
   static const int degradedLatencyMs = 500;
 
+  // Security & Trust Boundaries
+  static const int maxSignalingPayloadBytes =
+      65536; // 64 KB DoS protection on LAN WS
+
   // Accessibility & UI/UX Standards (WCAG AA)
   static const double minInteractiveTargetSize = 44.0;
 }
