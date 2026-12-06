@@ -1,0 +1,134 @@
+name: OpenSentinel Release Pipeline
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: 'Release Tag (e.g. v1.0.0)'
+        required: false
+        default: 'v1.0.0'
+
+jobs:
+  package_artifacts:
+    name: Package ${{ matrix.name }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - target: android
+            name: 'Android Edge Node (APK)'
+            os: ubuntu-latest
+            artifact_name: android-release-apk
+          - target: web
+            name: 'Web Field Monitor (Bundle)'
+            os: ubuntu-latest
+            artifact_name: web-release-bundle
+          - target: windows
+            name: 'Windows Command Center (Desktop & MSIX)'
+            os: windows-latest
+            artifact_name: windows-release-binaries
+
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v5
+
+      - name: Setup Java Development Kit
+        if: matrix.target == 'android'
+        uses: actions/setup-java@v5
+        with:
+          distribution: 'zulu'
+          java-version: '17'
+
+      - name: Setup Flutter SDK
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.41.6'
+          channel: 'stable'
+          cache: true
+
+      - name: Install Dependencies
+        run: flutter pub get
+
+      - name: Ensure Generated Code
+        run: dart run build_runner build --delete-conflicting-outputs
+
+      - name: Build Android APK (Release)
+        if: matrix.target == 'android'
+        run: |
+          flutter build apk --release --android-skip-build-dependency-validation
+          cp build/app/outputs/flutter-apk/app-release.apk opensentinel-android-edge-node.apk
+
+      - name: Build Web Bundle (Release)
+        if: matrix.target == 'web'
+        run: |
+          flutter build web --release
+          cd build/web && zip -r ../../opensentinel-web-monitor.zip . && cd ../..
+
+      - name: Build Windows Desktop & MSIX
+        if: matrix.target == 'windows'
+        shell: pwsh
+        run: |
+          flutter build windows --release
+          Compress-Archive -Path "build\windows\x64\runner\Release\*" -DestinationPath "opensentinel-windows-command-center.zip" -Force
+          dart run msix:create --build-windows false --install-certificate false
+          Copy-Item -Path "build\windows\x64\runner\Release\opensentinel.msix" -Destination "opensentinel-windows-installer.msix"
+
+      - name: Upload Android Artifact
+        if: matrix.target == 'android'
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.artifact_name }}
+          path: opensentinel-android-edge-node.apk
+          if-no-files-found: error
+
+      - name: Upload Web Artifact
+        if: matrix.target == 'web'
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.artifact_name }}
+          path: opensentinel-web-monitor.zip
+          if-no-files-found: error
+
+      - name: Upload Windows Artifacts
+        if: matrix.target == 'windows'
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.artifact_name }}
+          path: |
+            opensentinel-windows-command-center.zip
+            opensentinel-windows-installer.msix
+          if-no-files-found: error
+
+  publish_release:
+    name: Publish Release to GitHub
+    needs: package_artifacts
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+
+    steps:
+      - name: Download all packaged artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: release-artifacts
+          merge-multiple: true
+
+      - name: Inspect Packaged Artifacts
+        run: |
+          ls -lh release-artifacts
+
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        with:
+          tag_name: ${{ github.ref_type == 'tag' && github.ref_name || inputs.release_tag }}
+          name: "OpenSentinel ${{ github.ref_type == 'tag' && github.ref_name || inputs.release_tag }}"
+          generate_release_notes: true
+          draft: false
+          prerelease: false
+          files: release-artifacts/*
