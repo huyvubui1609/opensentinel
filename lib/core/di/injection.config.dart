@@ -49,12 +49,8 @@ import '../../features/streaming/data/repositories/webrtc_repository_impl.dart'
     as _i232;
 import '../../features/streaming/domain/repositories/streaming_repository.dart'
     as _i631;
-import '../../features/streaming/domain/usecases/connect_to_peer_use_case.dart'
-    as _i623;
-import '../../features/streaming/domain/usecases/start_broadcasting_use_case.dart'
-    as _i78;
-import '../../features/streaming/domain/usecases/stop_streaming_use_case.dart'
-    as _i851;
+import '../../features/streaming/domain/services/motion_detection_service.dart'
+    as _i665;
 import '../../features/streaming/presentation/bloc/streaming_bloc.dart'
     as _i279;
 import '../../features/telemetry/data/datasources/data_channel_manager.dart'
@@ -98,6 +94,9 @@ extension GetItInjectableX on _i174.GetIt {
     );
     gh.lazySingleton<_i193.WebRtcMediaDataSource>(
       () => _i193.WebRtcMediaDataSource(),
+    );
+    gh.lazySingleton<_i665.MotionDetectionService>(
+      () => _i665.MotionDetectionService(),
     );
     gh.lazySingleton<_i872.DataChannelManager>(
       () => _i872.DataChannelManager(),
@@ -164,21 +163,9 @@ extension GetItInjectableX on _i174.GetIt {
         gh<_i733.IStorageRepository>(),
       ),
     );
-    gh.factory<_i623.ConnectToPeerUseCase>(
-      () => _i623.ConnectToPeerUseCase(gh<_i631.IWebRtcRepository>()),
-    );
-    gh.factory<_i78.StartBroadcastingUseCase>(
-      () => _i78.StartBroadcastingUseCase(gh<_i631.IWebRtcRepository>()),
-    );
-    gh.factory<_i851.StopStreamingUseCase>(
-      () => _i851.StopStreamingUseCase(gh<_i631.IWebRtcRepository>()),
-    );
     gh.factory<_i279.StreamingBloc>(
       () => _i279.StreamingBloc(
         repository: gh<_i631.IWebRtcRepository>(),
-        startBroadcastingUseCase: gh<_i78.StartBroadcastingUseCase>(),
-        connectToPeerUseCase: gh<_i623.ConnectToPeerUseCase>(),
-        stopStreamingUseCase: gh<_i851.StopStreamingUseCase>(),
         networkInfo: gh<_i932.NetworkInfo>(),
         advertiseUseCase: gh<_i868.AdvertiseServiceUseCase>(),
         edgeTelemetryService: gh<_i140.EdgeNodeTelemetryService>(),

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_webrtc/flutter_webrtc.dart';
 
+import '../../../../core/constants/hud_strings.dart';
 import '../../../../core/di/injection.dart';
 import '../../../../core/theme/sentinel_theme.dart';
 import '../../../discovery/domain/entities/ble_device_info.dart';
@@ -17,6 +18,38 @@ import '../../../streaming/presentation/bloc/streaming_state.dart';
 import '../../../streaming/presentation/views/single_stream_view.dart';
 import '../../../streaming/presentation/widgets/camera_control_toolbar.dart';
 import '../../../streaming/presentation/widgets/sentinel_osd_overlay.dart';
+
+Future<void> _connectNodeWithPairingGate(
+  BuildContext context,
+  DiscoveredNode node,
+) async {
+  final bleService = getIt<BleProximityService>();
+  if (bleService.isEnforcingPhysicalPairing) {
+    final isTrusted = await bleService.isNodeTrusted(node.id);
+    if (!isTrusted) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              '[SECURITY ENFORCEMENT] Node "${node.name}" (${node.id}) is not proximity-paired. Pair device via BLE first or disable STRICT mode.',
+              style: const TextStyle(fontFamily: 'monospace', fontSize: 11),
+            ),
+            backgroundColor: SentinelTheme.error,
+          ),
+        );
+      }
+      return;
+    }
+  }
+
+  if (context.mounted) {
+    context.read<StreamingBloc>().add(
+      ConnectToPeerRequested(
+        signalingUrl: 'ws://${node.host}:${node.port}/ws/signaling',
+      ),
+    );
+  }
+}
 
 /// Tactical HUD View for Windows Desktop / Command Center (Task 2.1 & 2.4).
 class CommandCenterHudView extends StatefulWidget {
@@ -124,8 +157,8 @@ class _CommandCenterHudViewState extends State<CommandCenterHudView> {
               Expanded(
                 child: Text(
                   _is1x1FocusMode
-                      ? 'TACTICAL FOCUS // P2P LIVE STREAM (1x1)'
-                      : 'TACTICAL MATRIX // 4 CHANNELS (2x2)',
+                      ? HudStrings.focus1x1Title
+                      : HudStrings.matrix2x2Title,
                   overflow: TextOverflow.ellipsis,
                   style: const TextStyle(
                     fontFamily: 'monospace',
@@ -147,7 +180,7 @@ class _CommandCenterHudViewState extends State<CommandCenterHudView> {
                 ),
                 icon: const Icon(Icons.photo_library_outlined, size: 16),
                 label: const Text(
-                  'EVIDENCE GALLERY',
+                  HudStrings.btnEvidenceGallery,
                   style: TextStyle(
                     fontFamily: 'monospace',
                     fontSize: 11,
@@ -167,7 +200,7 @@ class _CommandCenterHudViewState extends State<CommandCenterHudView> {
                       ? SentinelTheme.primary
                       : SentinelTheme.textMuted,
                 ),
-                tooltip: '1x1 Direct Focus View',
+                tooltip: HudStrings.tooltip1x1,
                 onPressed: () {
                   setState(() => _is1x1FocusMode = true);
                 },
@@ -181,7 +214,7 @@ class _CommandCenterHudViewState extends State<CommandCenterHudView> {
                       ? SentinelTheme.primary
                       : SentinelTheme.textMuted,
                 ),
-                tooltip: '2x2 Matrix Grid View',
+                tooltip: HudStrings.tooltip2x2,
                 onPressed: () {
                   setState(() => _is1x1FocusMode = false);
                 },
@@ -303,13 +336,7 @@ class _SurveillanceGrid extends StatelessWidget {
         name: node.name,
         host: '${node.host}:${node.port}',
         protocol: node.protocol.name.toUpperCase(),
-        onConnect: () {
-          context.read<StreamingBloc>().add(
-            ConnectToPeerRequested(
-              signalingUrl: 'ws://${node.host}:${node.port}/ws/signaling',
-            ),
-          );
-        },
+        onConnect: () => _connectNodeWithPairingGate(context, node),
       );
     }
 
@@ -332,13 +359,7 @@ class _SurveillanceGrid extends StatelessWidget {
         name: node.name,
         host: '${node.host}:${node.port}',
         protocol: node.protocol.name.toUpperCase(),
-        onConnect: () {
-          context.read<StreamingBloc>().add(
-            ConnectToPeerRequested(
-              signalingUrl: 'ws://${node.host}:${node.port}/ws/signaling',
-            ),
-          );
-        },
+        onConnect: () => _connectNodeWithPairingGate(context, node),
       );
     }
 
@@ -626,15 +647,8 @@ class _OperationsSidebarState extends State<_OperationsSidebar> {
                     visualDensity: VisualDensity.compact,
                     padding: const EdgeInsets.symmetric(horizontal: 8),
                   ),
-                  onPressed: () {
-                    context.read<StreamingBloc>().add(
-                      ConnectToPeerRequested(
-                        signalingUrl:
-                            'ws://${node.host}:${node.port}/ws/signaling',
-                      ),
-                    );
-                  },
-                  child: const Text('VIEW', style: TextStyle(fontSize: 10)),
+                  onPressed: () => _connectNodeWithPairingGate(context, node),
+                  child: const Text(HudStrings.btnView, style: TextStyle(fontSize: 10)),
                 ),
               );
             },
@@ -660,8 +674,8 @@ class _OperationsSidebarState extends State<_OperationsSidebar> {
             child: Center(
               child: Text(
                 _isScanningBle
-                    ? 'Scanning for Proximity BLE Beacons...\nUUID: 0000FEA0-...\n(Bring device < 2m / >= -65dBm)'
-                    : 'BLE Scanner Standby\nClick SCAN BLE to search',
+                    ? HudStrings.bleScanningPlaceholder
+                    : HudStrings.bleStandbyPlaceholder,
                 textAlign: TextAlign.center,
                 style: const TextStyle(
                   fontFamily: 'monospace',
@@ -752,7 +766,7 @@ class _OperationsSidebarState extends State<_OperationsSidebar> {
                           }
                         },
                         child: const Text(
-                          'PAIR (<2m)',
+                          HudStrings.btnPair,
                           style: TextStyle(
                             fontSize: 10,
                             fontWeight: FontWeight.bold,
@@ -828,7 +842,7 @@ class _OperationsSidebarState extends State<_OperationsSidebar> {
                         ),
                         const SizedBox(width: 6),
                         Text(
-                          'LAN NODES',
+                          HudStrings.tabLanNodes,
                           style: TextStyle(
                             fontFamily: 'monospace',
                             fontSize: 10,
@@ -872,7 +886,7 @@ class _OperationsSidebarState extends State<_OperationsSidebar> {
                         ),
                         const SizedBox(width: 6),
                         Text(
-                          'PROXIMITY BLE',
+                          HudStrings.tabProximityBle,
                           style: TextStyle(
                             fontFamily: 'monospace',
                             fontSize: 10,
@@ -906,7 +920,7 @@ class _OperationsSidebarState extends State<_OperationsSidebar> {
               Icon(Icons.terminal, size: 16, color: SentinelTheme.secondary),
               SizedBox(width: 8),
               Text(
-                'TACTICAL LOGS',
+                HudStrings.tacticalLogsTitle,
                 style: TextStyle(
                   fontFamily: 'monospace',
                   color: SentinelTheme.textPrimary,
@@ -956,7 +970,7 @@ class _OperationsSidebarState extends State<_OperationsSidebar> {
                 context.read<DiscoveryBloc>().add(const StartDiscovery());
               },
               icon: const Icon(Icons.radar, size: 16),
-              label: const Text('RE-SCAN LAN NODES'),
+              label: const Text(HudStrings.btnRescanLan),
             )
           else
             Row(
@@ -968,18 +982,18 @@ class _OperationsSidebarState extends State<_OperationsSidebar> {
                       _isScanningBle ? Icons.stop : Icons.bluetooth_searching,
                       size: 16,
                     ),
-                    label: Text(_isScanningBle ? 'STOP BLE' : 'SCAN BLE'),
+                    label: Text(_isScanningBle ? HudStrings.btnStopBle : HudStrings.btnScanBle),
                   ),
                 ),
                 const SizedBox(width: 8),
                 // shortcut: BLE pairing can be skipped in lab environments that rely on mDNS LAN discovery, enable strict enforcement for field deployments
                 Tooltip(
-                  message: 'Strict Proximity Policy: reject unauthenticated nodes',
+                  message: HudStrings.strictTooltip,
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       const Text(
-                        'STRICT',
+                        HudStrings.strictLabel,
                         style: TextStyle(
                           fontFamily: 'monospace',
                           fontSize: 10,
@@ -1009,7 +1023,7 @@ class _OperationsSidebarState extends State<_OperationsSidebar> {
             ),
             icon: const Icon(Icons.photo_library_outlined, size: 16),
             label: const Text(
-              'OPEN EVIDENCE GALLERY',
+              HudStrings.btnOpenGallery,
               style: TextStyle(
                 fontFamily: 'monospace',
                 fontSize: 11,

@@ -8,9 +8,6 @@ import 'package:opensentinel/features/discovery/domain/usecases/advertise_servic
 import 'package:opensentinel/features/streaming/domain/entities/stream_session.dart';
 import 'package:opensentinel/features/streaming/domain/entities/stream_telemetry.dart';
 import 'package:opensentinel/features/streaming/domain/repositories/streaming_repository.dart';
-import 'package:opensentinel/features/streaming/domain/usecases/connect_to_peer_use_case.dart';
-import 'package:opensentinel/features/streaming/domain/usecases/start_broadcasting_use_case.dart';
-import 'package:opensentinel/features/streaming/domain/usecases/stop_streaming_use_case.dart';
 import 'package:opensentinel/features/streaming/presentation/bloc/streaming_bloc.dart';
 import 'package:opensentinel/features/streaming/presentation/bloc/streaming_event.dart';
 import 'package:opensentinel/features/streaming/presentation/bloc/streaming_state.dart';
@@ -31,9 +28,6 @@ void main() {
   late MockNetworkInfo mockNetworkInfo;
   late MockAdvertiseServiceUseCase mockAdvertiseUseCase;
   late MockEdgeNodeTelemetryService mockEdgeTelemetryService;
-  late StartBroadcastingUseCase startBroadcastingUseCase;
-  late ConnectToPeerUseCase connectToPeerUseCase;
-  late StopStreamingUseCase stopStreamingUseCase;
   late StreamController<StreamSession> sessionStreamController;
   late StreamController<StreamTelemetry> telemetryStreamController;
   late StreamingBloc bloc;
@@ -46,9 +40,6 @@ void main() {
     final mockRenderer = MockRTCVideoRenderer();
     when(() => mockRepo.localRenderer).thenReturn(mockRenderer);
     when(() => mockRepo.remoteRenderer).thenReturn(mockRenderer);
-    startBroadcastingUseCase = StartBroadcastingUseCase(mockRepo);
-    connectToPeerUseCase = ConnectToPeerUseCase(mockRepo);
-    stopStreamingUseCase = StopStreamingUseCase(mockRepo);
 
     sessionStreamController = StreamController<StreamSession>.broadcast();
     telemetryStreamController = StreamController<StreamTelemetry>.broadcast();
@@ -77,9 +68,6 @@ void main() {
 
     bloc = StreamingBloc(
       repository: mockRepo,
-      startBroadcastingUseCase: startBroadcastingUseCase,
-      connectToPeerUseCase: connectToPeerUseCase,
-      stopStreamingUseCase: stopStreamingUseCase,
       networkInfo: mockNetworkInfo,
       advertiseUseCase: mockAdvertiseUseCase,
       edgeTelemetryService: mockEdgeTelemetryService,

@@ -1,19 +1,27 @@
-import 'package:equatable/equatable.dart';
 import 'package:flutter_webrtc/flutter_webrtc.dart';
 import '../../domain/entities/stream_telemetry.dart';
 
-abstract class StreamingState extends Equatable {
+/// Dart 3 Sealed Class hierarchy for StreamingState.
+/// Enables compiler exhaustiveness checking across all pattern-matching switches.
+sealed class StreamingState {
   const StreamingState();
+}
+
+final class StreamingInitial extends StreamingState {
+  const StreamingInitial();
 
   @override
-  List<Object?> get props => [];
+  bool operator ==(Object other) =>
+      identical(this, other) || other is StreamingInitial;
+
+  @override
+  int get hashCode => runtimeType.hashCode;
+
+  @override
+  String toString() => 'StreamingInitial()';
 }
 
-class StreamingInitial extends StreamingState {
-  const StreamingInitial();
-}
-
-class SignalingWaiting extends StreamingState {
+final class SignalingWaiting extends StreamingState {
   final int port;
   final String localIp;
   final RTCVideoRenderer? localRenderer;
@@ -25,19 +33,42 @@ class SignalingWaiting extends StreamingState {
   });
 
   @override
-  List<Object?> get props => [port, localIp, localRenderer];
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is SignalingWaiting &&
+          runtimeType == other.runtimeType &&
+          port == other.port &&
+          localIp == other.localIp &&
+          localRenderer == other.localRenderer;
+
+  @override
+  int get hashCode => Object.hash(port, localIp, localRenderer);
+
+  @override
+  String toString() =>
+      'SignalingWaiting(port: $port, localIp: $localIp, localRenderer: $localRenderer)';
 }
 
-class Connecting extends StreamingState {
+final class Connecting extends StreamingState {
   final String signalingUrl;
 
   const Connecting({required this.signalingUrl});
 
   @override
-  List<Object?> get props => [signalingUrl];
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is Connecting &&
+          runtimeType == other.runtimeType &&
+          signalingUrl == other.signalingUrl;
+
+  @override
+  int get hashCode => signalingUrl.hashCode;
+
+  @override
+  String toString() => 'Connecting(signalingUrl: $signalingUrl)';
 }
 
-class ConnectedLive extends StreamingState {
+final class ConnectedLive extends StreamingState {
   final bool isBroadcaster;
   final String peerId;
   final StreamTelemetry telemetry;
@@ -65,14 +96,38 @@ class ConnectedLive extends StreamingState {
   }
 
   @override
-  List<Object?> get props => [isBroadcaster, peerId, telemetry, renderer];
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is ConnectedLive &&
+          runtimeType == other.runtimeType &&
+          isBroadcaster == other.isBroadcaster &&
+          peerId == other.peerId &&
+          telemetry == other.telemetry &&
+          renderer == other.renderer;
+
+  @override
+  int get hashCode => Object.hash(isBroadcaster, peerId, telemetry, renderer);
+
+  @override
+  String toString() =>
+      'ConnectedLive(isBroadcaster: $isBroadcaster, peerId: $peerId, telemetry: $telemetry)';
 }
 
-class ConnectionFailed extends StreamingState {
+final class ConnectionFailed extends StreamingState {
   final String errorMessage;
 
   const ConnectionFailed({required this.errorMessage});
 
   @override
-  List<Object?> get props => [errorMessage];
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is ConnectionFailed &&
+          runtimeType == other.runtimeType &&
+          errorMessage == other.errorMessage;
+
+  @override
+  int get hashCode => errorMessage.hashCode;
+
+  @override
+  String toString() => 'ConnectionFailed(errorMessage: $errorMessage)';
 }

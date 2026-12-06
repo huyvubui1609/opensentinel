@@ -4,6 +4,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_webrtc/flutter_webrtc.dart';
 
 import '../../../../core/constants/app_constants.dart';
+import '../../../../core/constants/hud_strings.dart';
 import '../../../../core/di/injection.dart';
 import '../../../../core/theme/sentinel_theme.dart';
 import '../../../streaming/presentation/bloc/streaming_bloc.dart';
@@ -109,7 +110,7 @@ class _FieldMonitorHudViewState extends State<FieldMonitorHudView> {
                       const SizedBox(width: 10),
                       const Expanded(
                         child: Text(
-                          'WEB FIELD MONITOR // REMOTE OBSERVATION CONSOLE',
+                          HudStrings.fieldMonitorHeader,
                           style: TextStyle(
                             fontFamily: 'monospace',
                             color: SentinelTheme.secondary,
@@ -131,7 +132,7 @@ class _FieldMonitorHudViewState extends State<FieldMonitorHudView> {
                           borderRadius: BorderRadius.circular(4),
                         ),
                         child: Text(
-                          isConnected ? 'P2P LIVE' : 'STANDBY',
+                          isConnected ? HudStrings.statusLive : HudStrings.statusStandby,
                           style: TextStyle(
                             fontFamily: 'monospace',
                             color: isConnected
@@ -217,7 +218,7 @@ class _FieldMonitorHudViewState extends State<FieldMonitorHudView> {
                             );
                           },
                           icon: const Icon(Icons.stop, size: 16),
-                          label: const Text('DISCONNECT'),
+                          label: const Text(HudStrings.btnDisconnect),
                         )
                       else
                         ElevatedButton.icon(
@@ -233,7 +234,9 @@ class _FieldMonitorHudViewState extends State<FieldMonitorHudView> {
                                 )
                               : const Icon(Icons.play_arrow, size: 16),
                           label: Text(
-                            isConnecting ? 'CONNECTING...' : 'ATTACH STREAM',
+                            isConnecting
+                                ? HudStrings.btnConnecting
+                                : HudStrings.btnAttachStream,
                           ),
                         ),
                     ],

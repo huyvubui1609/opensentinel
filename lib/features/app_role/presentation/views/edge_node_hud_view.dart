@@ -3,6 +3,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_webrtc/flutter_webrtc.dart';
 
 import '../../../../core/constants/app_constants.dart';
+import '../../../../core/constants/hud_strings.dart';
 import '../../../../core/di/injection.dart';
 import '../../../../core/theme/sentinel_theme.dart';
 import '../../../streaming/presentation/bloc/streaming_bloc.dart';
@@ -37,37 +38,39 @@ class _EdgeNodeHudBodyState extends State<_EdgeNodeHudBody> {
   Widget build(BuildContext context) {
     return BlocBuilder<StreamingBloc, StreamingState>(
       builder: (context, state) {
-        final isBroadcasting =
-            state is SignalingWaiting ||
+        final isBroadcasting = state is SignalingWaiting ||
             (state is ConnectedLive && state.isBroadcaster);
-        final String statusText;
-        final String ipText;
-        final Color statusColor;
 
-        if (state is SignalingWaiting) {
-          statusText = 'SERVER RUNNING // WAITING FOR PEER';
-          ipText = '${state.localIp}:${state.port}';
-          statusColor = SentinelTheme.primary;
-        } else if (state is ConnectedLive) {
-          statusText = 'P2P PEER CONNECTED // STREAMING LIVE';
-          ipText = 'PORT :${AppConstants.defaultSignalingPort}';
-          statusColor = SentinelTheme.primary;
-        } else if (state is ConnectionFailed) {
-          statusText = 'ERROR: ${state.errorMessage}';
-          ipText = 'OFFLINE';
-          statusColor = SentinelTheme.error;
-        } else {
-          statusText = 'STANDBY // READY TO BROADCAST';
-          ipText = 'PORT :${AppConstants.defaultSignalingPort}';
-          statusColor = SentinelTheme.warning;
-        }
+        final (statusText, ipText, statusColor) = switch (state) {
+          SignalingWaiting(:final localIp, :final port) => (
+            HudStrings.statusBroadcasting,
+            '$localIp:$port',
+            SentinelTheme.primary,
+          ),
+          ConnectedLive() => (
+            HudStrings.statusStreamingLive,
+            'PORT :${AppConstants.defaultSignalingPort}',
+            SentinelTheme.primary,
+          ),
+          ConnectionFailed(:final errorMessage) => (
+            'ERROR: $errorMessage',
+            HudStrings.statusOffline,
+            SentinelTheme.error,
+          ),
+          StreamingInitial() || Connecting() => (
+            HudStrings.statusReadyBroadcast,
+            'PORT :${AppConstants.defaultSignalingPort}',
+            SentinelTheme.warning,
+          ),
+        };
 
-        RTCVideoRenderer? activeRenderer;
-        if (state is SignalingWaiting) {
-          activeRenderer = state.localRenderer;
-        } else if (state is ConnectedLive && state.isBroadcaster) {
-          activeRenderer = state.renderer;
-        }
+        final RTCVideoRenderer? activeRenderer = switch (state) {
+          SignalingWaiting(:final localRenderer) => localRenderer,
+          ConnectedLive(:final isBroadcaster, :final renderer)
+              when isBroadcaster =>
+            renderer,
+          _ => null,
+        };
 
         return Padding(
           padding: const EdgeInsets.all(16.0),

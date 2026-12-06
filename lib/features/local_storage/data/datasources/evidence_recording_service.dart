@@ -102,7 +102,8 @@ class EvidenceRecordingService {
     final now = DateTime.now();
     final timestampStr = now.toIso8601String().replaceAll(':', '-');
     final dir = await getEvidenceDirectory('Snapshots');
-    final filePath = p.join(dir.path, 'snapshot_${nodeId}_$timestampStr.png');
+    final safeNodeId = nodeId.replaceAll(RegExp(r'[^\w\-]'), '_');
+    final filePath = p.join(dir.path, 'snapshot_${safeNodeId}_$timestampStr.png');
 
     AppLogger.i('Capturing snapshot for $nodeId offloading to Isolate...');
 
@@ -151,7 +152,8 @@ class EvidenceRecordingService {
     final now = DateTime.now();
     final timestampStr = now.toIso8601String().replaceAll(':', '-');
     final dir = await getEvidenceDirectory('Recordings');
-    final filePath = p.join(dir.path, 'rec_${nodeId}_$timestampStr.mp4');
+    final safeNodeId = nodeId.replaceAll(RegExp(r'[^\w\-]'), '_');
+    final filePath = p.join(dir.path, 'rec_${safeNodeId}_$timestampStr.mp4');
 
     _currentRecordingPath = filePath;
     _currentRecordingNodeId = nodeId;

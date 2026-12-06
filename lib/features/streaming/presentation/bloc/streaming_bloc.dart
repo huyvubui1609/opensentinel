@@ -9,18 +9,12 @@ import '../../../discovery/domain/usecases/advertise_service_use_case.dart';
 import '../../../telemetry/data/datasources/edge_node_telemetry_service.dart';
 import '../../domain/entities/stream_telemetry.dart';
 import '../../domain/repositories/streaming_repository.dart';
-import '../../domain/usecases/connect_to_peer_use_case.dart';
-import '../../domain/usecases/start_broadcasting_use_case.dart';
-import '../../domain/usecases/stop_streaming_use_case.dart';
 import 'streaming_event.dart';
 import 'streaming_state.dart';
 
 @injectable
 class StreamingBloc extends Bloc<StreamingEvent, StreamingState> {
   final IWebRtcRepository _repository;
-  final StartBroadcastingUseCase _startBroadcastingUseCase;
-  final ConnectToPeerUseCase _connectToPeerUseCase;
-  final StopStreamingUseCase _stopStreamingUseCase;
   final NetworkInfo _networkInfo;
   final AdvertiseServiceUseCase _advertiseUseCase;
   final EdgeNodeTelemetryService _edgeTelemetryService;
@@ -34,16 +28,10 @@ class StreamingBloc extends Bloc<StreamingEvent, StreamingState> {
 
   StreamingBloc({
     required IWebRtcRepository repository,
-    required StartBroadcastingUseCase startBroadcastingUseCase,
-    required ConnectToPeerUseCase connectToPeerUseCase,
-    required StopStreamingUseCase stopStreamingUseCase,
     required NetworkInfo networkInfo,
     required AdvertiseServiceUseCase advertiseUseCase,
     required EdgeNodeTelemetryService edgeTelemetryService,
   }) : _repository = repository,
-       _startBroadcastingUseCase = startBroadcastingUseCase,
-       _connectToPeerUseCase = connectToPeerUseCase,
-       _stopStreamingUseCase = stopStreamingUseCase,
        _networkInfo = networkInfo,
        _advertiseUseCase = advertiseUseCase,
        _edgeTelemetryService = edgeTelemetryService,
@@ -79,7 +67,7 @@ class StreamingBloc extends Bloc<StreamingEvent, StreamingState> {
         ),
       );
 
-      await _startBroadcastingUseCase(port: event.port);
+      await _repository.startBroadcasting(port: event.port);
 
       // Task 2.1 & 2.3: Zero-config advertising & Hardware telemetry loop
       final nodeId = localIp.replaceAll('.', '-');
@@ -101,7 +89,7 @@ class StreamingBloc extends Bloc<StreamingEvent, StreamingState> {
       await _repository.initialize();
       emit(Connecting(signalingUrl: event.signalingUrl));
 
-      await _connectToPeerUseCase(signalingUrl: event.signalingUrl);
+      await _repository.connectToPeer(signalingUrl: event.signalingUrl);
 
       _reconnectAttempts = 0;
       emit(
@@ -124,7 +112,8 @@ class StreamingBloc extends Bloc<StreamingEvent, StreamingState> {
     _reconnectTimer?.cancel();
     _reconnectAttempts++;
     // Exponential backoff: 1s, 2s, 4s (capped < 5s per NFR-02)
-    final delaySeconds = (_reconnectAttempts <= 1) ? 1 : (_reconnectAttempts == 2 ? 2 : 4);
+    final delaySeconds =
+        (_reconnectAttempts <= 1) ? 1 : (_reconnectAttempts == 2 ? 2 : 4);
     AppLogger.w(
       'Auto-reconnecting to $_lastConnectedSignalingUrl in ${delaySeconds}s (attempt $_reconnectAttempts)...',
     );
@@ -146,7 +135,7 @@ class StreamingBloc extends Bloc<StreamingEvent, StreamingState> {
     try {
       await _advertiseUseCase.stop();
       _edgeTelemetryService.stop();
-      await _stopStreamingUseCase();
+      await _repository.stopStream();
       emit(const StreamingInitial());
     } catch (e) {
       AppLogger.e('Error stopping stream: $e');
@@ -158,9 +147,8 @@ class StreamingBloc extends Bloc<StreamingEvent, StreamingState> {
     TelemetryUpdated event,
     Emitter<StreamingState> emit,
   ) {
-    if (state is ConnectedLive) {
-      final current = state as ConnectedLive;
-      emit(current.copyWith(telemetry: event.telemetry));
+    if (state case final ConnectedLive live) {
+      emit(live.copyWith(telemetry: event.telemetry));
     }
   }
 
@@ -169,26 +157,30 @@ class StreamingBloc extends Bloc<StreamingEvent, StreamingState> {
     Emitter<StreamingState> emit,
   ) {
     if (event.session.isActive) {
-      if (state is SignalingWaiting) {
-        final current = state as SignalingWaiting;
+      if (state case final SignalingWaiting waiting) {
         emit(
           ConnectedLive(
             isBroadcaster: true,
             peerId: 'peer-connected',
             telemetry: StreamTelemetry.initial(),
-            renderer: current.localRenderer,
+            renderer: waiting.localRenderer,
           ),
         );
       }
     } else {
-      if (state is ConnectedLive || state is Connecting) {
-        final wasReceiver =
-            (state is ConnectedLive && !(state as ConnectedLive).isBroadcaster) ||
-            state is Connecting;
-        emit(const StreamingInitial());
-        if (wasReceiver && _lastConnectedSignalingUrl != null) {
-          _scheduleAutoReconnect();
-        }
+      switch (state) {
+        case ConnectedLive(:final isBroadcaster) when !isBroadcaster:
+        case Connecting():
+          emit(const StreamingInitial());
+          if (_lastConnectedSignalingUrl != null) {
+            _scheduleAutoReconnect();
+          }
+        case ConnectedLive():
+          emit(const StreamingInitial());
+        case StreamingInitial():
+        case SignalingWaiting():
+        case ConnectionFailed():
+          break;
       }
     }
   }

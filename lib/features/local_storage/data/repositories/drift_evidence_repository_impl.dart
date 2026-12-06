@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:drift/drift.dart';
 import 'package:injectable/injectable.dart';
 
@@ -69,6 +71,19 @@ class DriftEvidenceRepositoryImpl implements IStorageRepository {
 
   @override
   Future<void> deleteEvidence(String incidentId) async {
+    final query = _db.select(_db.evidenceLogs)
+      ..where((t) => t.id.equals(incidentId));
+    final existing = await query.getSingleOrNull();
+    if (existing != null) {
+      try {
+        final file = File(existing.filePath);
+        if (await file.exists()) {
+          await file.delete();
+        }
+      } catch (_) {
+        // shortcut: Physical evidence deletion failures are non-fatal, upgrade if strict filesystem auditing is required
+      }
+    }
     await (_db.delete(_db.evidenceLogs)..where((t) => t.id.equals(incidentId)))
         .go();
   }

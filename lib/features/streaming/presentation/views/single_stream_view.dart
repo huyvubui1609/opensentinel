@@ -5,6 +5,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_webrtc/flutter_webrtc.dart';
 
 import '../../../../core/constants/app_constants.dart';
+import '../../../../core/constants/hud_strings.dart';
 import '../../../../core/di/injection.dart';
 import '../../../../core/theme/sentinel_theme.dart';
 import '../../../local_storage/data/datasources/evidence_recording_service.dart';
@@ -63,6 +64,94 @@ class _SingleStreamViewState extends State<SingleStreamView> {
     return 'ws://${uri.host}:$port$path';
   }
 
+  Widget _buildViewport(BuildContext context, StreamingState state) {
+    return switch (state) {
+      ConnectedLive(:final renderer, :final peerId, :final telemetry)
+          when renderer != null =>
+        Stack(
+          alignment: Alignment.center,
+          children: [
+            RTCVideoView(
+              renderer,
+              objectFit: RTCVideoViewObjectFit.RTCVideoViewObjectFitContain,
+            ),
+            SentinelOsdOverlay(
+              nodeName: 'EDGE // $peerId',
+              telemetry: telemetry,
+              isLive: true,
+              isRecording: _isRecording,
+            ),
+            Positioned(
+              bottom: 12,
+              child: CameraControlToolbar(
+                targetNodeId: peerId,
+                mediaStream: renderer.srcObject,
+                onDisconnect: () {
+                  context.read<StreamingBloc>().add(
+                    const StopStreamRequested(),
+                  );
+                },
+              ),
+            ),
+          ],
+        ),
+      Connecting() => const Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          CircularProgressIndicator(color: SentinelTheme.primary),
+          SizedBox(height: 12),
+          Text(
+            HudStrings.handshakeProgress,
+            style: TextStyle(
+              fontFamily: 'monospace',
+              color: SentinelTheme.primary,
+              fontSize: 11,
+              letterSpacing: 1.2,
+              fontWeight: FontWeight.bold,
+            ),
+          ),
+        ],
+      ),
+      ConnectionFailed(:final errorMessage) =>
+        _buildStandbyPrompt(errorMessage: errorMessage),
+      StreamingInitial() || SignalingWaiting() || ConnectedLive() =>
+        _buildStandbyPrompt(),
+    };
+  }
+
+  Widget _buildStandbyPrompt({String? errorMessage}) {
+    final hasError = errorMessage != null;
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Icon(
+          Icons.videocam_outlined,
+          size: 48,
+          color: SentinelTheme.primary.withValues(alpha: 0.6),
+        ),
+        const SizedBox(height: 8),
+        const Text(
+          HudStrings.standbyTitle,
+          style: TextStyle(
+            fontFamily: 'monospace',
+            color: SentinelTheme.textPrimary,
+            fontWeight: FontWeight.bold,
+            letterSpacing: 1.2,
+          ),
+        ),
+        const SizedBox(height: 4),
+        Text(
+          hasError ? 'ERROR: $errorMessage' : HudStrings.standbySubtitle,
+          style: TextStyle(
+            fontFamily: 'monospace',
+            color: hasError ? SentinelTheme.error : SentinelTheme.textMuted,
+            fontSize: 11,
+          ),
+        ),
+      ],
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return BlocBuilder<StreamingBloc, StreamingState>(
@@ -86,7 +175,7 @@ class _SingleStreamViewState extends State<SingleStreamView> {
                   const Icon(Icons.lan, size: 16, color: SentinelTheme.primary),
                   const SizedBox(width: 8),
                   const Text(
-                    'NODE IP:',
+                    HudStrings.nodeIpLabel,
                     style: TextStyle(
                       fontFamily: 'monospace',
                       color: SentinelTheme.textSecondary,
@@ -107,7 +196,7 @@ class _SingleStreamViewState extends State<SingleStreamView> {
                           fontSize: 12,
                         ),
                         decoration: InputDecoration(
-                          hintText: '192.168.1.x or localhost',
+                          hintText: HudStrings.nodeIpHint,
                           hintStyle: const TextStyle(
                             color: SentinelTheme.textMuted,
                           ),
@@ -151,7 +240,7 @@ class _SingleStreamViewState extends State<SingleStreamView> {
                         );
                       },
                       icon: const Icon(Icons.stop, size: 16),
-                      label: const Text('DISCONNECT'),
+                      label: const Text(HudStrings.btnDisconnect),
                     )
                   else
                     ElevatedButton.icon(
@@ -176,7 +265,9 @@ class _SingleStreamViewState extends State<SingleStreamView> {
                             )
                           : const Icon(Icons.play_arrow, size: 16),
                       label: Text(
-                        isConnecting ? 'HANDSHAKING...' : 'CONNECT STREAM',
+                        isConnecting
+                            ? HudStrings.btnConnecting
+                            : HudStrings.btnConnectStream,
                       ),
                     ),
                 ],
@@ -194,92 +285,7 @@ class _SingleStreamViewState extends State<SingleStreamView> {
                 ),
                 child: ClipRRect(
                   borderRadius: BorderRadius.circular(8),
-                  child: Stack(
-                    alignment: Alignment.center,
-                    children: [
-                      if (isConnected && state.renderer != null) ...[
-                        RTCVideoView(
-                          state.renderer!,
-                          objectFit: RTCVideoViewObjectFit
-                              .RTCVideoViewObjectFitContain,
-                        ),
-                        SentinelOsdOverlay(
-                          nodeName: 'EDGE // ${state.peerId}',
-                          telemetry: state.telemetry,
-                          isLive: true,
-                          isRecording: _isRecording,
-                        ),
-                        Positioned(
-                          bottom: 12,
-                          child: CameraControlToolbar(
-                            targetNodeId: state.peerId,
-                            mediaStream: state.renderer?.srcObject,
-                            onDisconnect: () {
-                              context.read<StreamingBloc>().add(
-                                const StopStreamRequested(),
-                              );
-                            },
-                          ),
-                        ),
-                      ] else if (isConnecting) ...[
-                        const Column(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            CircularProgressIndicator(
-                              color: SentinelTheme.primary,
-                            ),
-                            SizedBox(height: 12),
-                            Text(
-                              'ESTABLISHING P2P WEBRTC HANDSHAKE...',
-                              style: TextStyle(
-                                fontFamily: 'monospace',
-                                color: SentinelTheme.primary,
-                                fontSize: 11,
-                                letterSpacing: 1.2,
-                                fontWeight: FontWeight.bold,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ] else ...[
-                        Column(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Icon(
-                              Icons.videocam_outlined,
-                              size: 48,
-                              color: SentinelTheme.primary.withValues(
-                                alpha: 0.6,
-                              ),
-                            ),
-                            const SizedBox(height: 8),
-                            const Text(
-                              'COMMAND CENTER FEED STANDBY',
-                              style: TextStyle(
-                                fontFamily: 'monospace',
-                                color: SentinelTheme.textPrimary,
-                                fontWeight: FontWeight.bold,
-                                letterSpacing: 1.2,
-                              ),
-                            ),
-                            const SizedBox(height: 4),
-                            Text(
-                              state is ConnectionFailed
-                                  ? 'ERROR: ${state.errorMessage}'
-                                  : 'Enter Edge Node IP address above and click Connect Stream',
-                              style: TextStyle(
-                                fontFamily: 'monospace',
-                                color: state is ConnectionFailed
-                                    ? SentinelTheme.error
-                                    : SentinelTheme.textMuted,
-                                fontSize: 11,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ],
-                    ],
-                  ),
+                  child: _buildViewport(context, state),
                 ),
               ),
             ),

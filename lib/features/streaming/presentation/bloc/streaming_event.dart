@@ -1,16 +1,13 @@
-import 'package:equatable/equatable.dart';
 import '../../../../core/constants/app_constants.dart';
 import '../../domain/entities/stream_session.dart';
 import '../../domain/entities/stream_telemetry.dart';
 
-abstract class StreamingEvent extends Equatable {
+/// Dart 3 Sealed Class hierarchy for StreamingEvent.
+sealed class StreamingEvent {
   const StreamingEvent();
-
-  @override
-  List<Object?> get props => [];
 }
 
-class StartBroadcastingRequested extends StreamingEvent {
+final class StartBroadcastingRequested extends StreamingEvent {
   final int port;
 
   const StartBroadcastingRequested({
@@ -18,36 +15,86 @@ class StartBroadcastingRequested extends StreamingEvent {
   });
 
   @override
-  List<Object?> get props => [port];
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is StartBroadcastingRequested &&
+          runtimeType == other.runtimeType &&
+          port == other.port;
+
+  @override
+  int get hashCode => port.hashCode;
+
+  @override
+  String toString() => 'StartBroadcastingRequested(port: $port)';
 }
 
-class ConnectToPeerRequested extends StreamingEvent {
+final class ConnectToPeerRequested extends StreamingEvent {
   final String signalingUrl;
 
   const ConnectToPeerRequested({required this.signalingUrl});
 
   @override
-  List<Object?> get props => [signalingUrl];
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is ConnectToPeerRequested &&
+          runtimeType == other.runtimeType &&
+          signalingUrl == other.signalingUrl;
+
+  @override
+  int get hashCode => signalingUrl.hashCode;
+
+  @override
+  String toString() => 'ConnectToPeerRequested(signalingUrl: $signalingUrl)';
 }
 
-class StopStreamRequested extends StreamingEvent {
+final class StopStreamRequested extends StreamingEvent {
   const StopStreamRequested();
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) || other is StopStreamRequested;
+
+  @override
+  int get hashCode => runtimeType.hashCode;
+
+  @override
+  String toString() => 'StopStreamRequested()';
 }
 
-class TelemetryUpdated extends StreamingEvent {
+final class TelemetryUpdated extends StreamingEvent {
   final StreamTelemetry telemetry;
 
   const TelemetryUpdated(this.telemetry);
 
   @override
-  List<Object?> get props => [telemetry];
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is TelemetryUpdated &&
+          runtimeType == other.runtimeType &&
+          telemetry == other.telemetry;
+
+  @override
+  int get hashCode => telemetry.hashCode;
+
+  @override
+  String toString() => 'TelemetryUpdated($telemetry)';
 }
 
-class SessionStateUpdated extends StreamingEvent {
+final class SessionStateUpdated extends StreamingEvent {
   final StreamSession session;
 
   const SessionStateUpdated(this.session);
 
   @override
-  List<Object?> get props => [session];
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is SessionStateUpdated &&
+          runtimeType == other.runtimeType &&
+          session == other.session;
+
+  @override
+  int get hashCode => session.hashCode;
+
+  @override
+  String toString() => 'SessionStateUpdated($session)';
 }
