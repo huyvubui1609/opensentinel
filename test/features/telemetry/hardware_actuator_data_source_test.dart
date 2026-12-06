@@ -98,6 +98,29 @@ void main() {
       expect(actuatorDataSource.lastNotice, isNull);
     });
 
+    test(
+      'handles arbitrary obscure vendor custom ROM exception string with default notice',
+      () async {
+        when(
+          () => mockMediaDataSource.activeVideoTrack,
+        ).thenReturn(mockVideoTrack);
+        when(() => mockVideoTrack.hasTorch()).thenAnswer((_) async => true);
+        // Simulating obscure vendor error code from custom ROM
+        when(
+          () => mockVideoTrack.setTorch(any()),
+        ).thenThrow(Exception('E/VendorCameraHAL_v2.1: err=-22 (0xEA)'));
+
+        final result = await actuatorDataSource.setTorch(true);
+
+        expect(result, isFalse);
+        expect(actuatorDataSource.isTorchOn, isFalse);
+        expect(
+          actuatorDataSource.lastNotice,
+          'Camera vendor rejected Flash while streaming',
+        );
+      },
+    );
+
     test('readDeviceTelemetry includes lastNotice in TelemetryMessage', () async {
       when(() => mockMediaDataSource.activeVideoTrack).thenReturn(null);
       await actuatorDataSource.setTorch(true);

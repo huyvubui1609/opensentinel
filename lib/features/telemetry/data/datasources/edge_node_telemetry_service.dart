@@ -43,25 +43,29 @@ class EdgeNodeTelemetryService {
   Future<void> _handleIncomingCommand(ActuatorCommand command) async {
     AppLogger.i('Executing remote actuator command: ${command.type.name}');
 
-    switch (command.type) {
-      case ActuatorType.torch:
-        final enabled = command.payload is bool ? command.payload as bool : true;
-        await _actuatorDataSource.setTorch(enabled);
-        break;
+    try {
+      switch (command.type) {
+        case ActuatorType.torch:
+          final enabled = command.payload is bool ? command.payload as bool : true;
+          await _actuatorDataSource.setTorch(enabled);
+          break;
 
-      case ActuatorType.cameraSwitch:
-        await _actuatorDataSource.switchCamera();
-        break;
+        case ActuatorType.cameraSwitch:
+          await _actuatorDataSource.switchCamera();
+          break;
 
-      case ActuatorType.zoom:
-        final factor = command.payload is num ? (command.payload as num).toDouble() : 1.0;
-        await _actuatorDataSource.setZoom(factor);
-        break;
+        case ActuatorType.zoom:
+          final factor = command.payload is num ? (command.payload as num).toDouble() : 1.0;
+          await _actuatorDataSource.setZoom(factor);
+          break;
 
-      case ActuatorType.siren:
-        final enabled = command.payload is bool ? command.payload as bool : true;
-        await _actuatorDataSource.triggerSiren(enabled);
-        break;
+        case ActuatorType.siren:
+          final enabled = command.payload is bool ? command.payload as bool : true;
+          await _actuatorDataSource.triggerSiren(enabled);
+          break;
+      }
+    } catch (e) {
+      AppLogger.w('Unexpected error processing command ${command.type.name}: $e');
     }
 
     // Immediately notify Command Center of updated state

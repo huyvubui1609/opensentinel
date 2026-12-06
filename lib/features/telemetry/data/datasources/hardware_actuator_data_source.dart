@@ -62,7 +62,10 @@ class HardwareActuatorDataSource {
       }
     } catch (e) {
       _isTorchOn = false;
-      _lastNotice = 'Camera vendor rejected Flash while streaming';
+      _lastNotice = _buildNotice(
+        'Camera vendor rejected Flash while streaming',
+        e,
+      );
       AppLogger.w(
         'Hardware Actuator: setTorch error (graceful degradation): $e',
       );
@@ -89,7 +92,10 @@ class HardwareActuatorDataSource {
       AppLogger.i('Hardware Actuator: Camera switched to $_currentFacing');
       return true;
     } catch (e) {
-      _lastNotice = 'Camera switch failed or second camera unavailable';
+      _lastNotice = _buildNotice(
+        'Camera switch failed or second camera unavailable',
+        e,
+      );
       AppLogger.w('Hardware Actuator: Failed to switch camera: $e');
       return false;
     }
@@ -112,7 +118,10 @@ class HardwareActuatorDataSource {
       AppLogger.i('Hardware Actuator: Digital zoom set to $_zoomLevel');
       return true;
     } catch (e) {
-      _lastNotice = 'Digital zoom unsupported by camera driver';
+      _lastNotice = _buildNotice(
+        'Digital zoom unsupported by camera driver',
+        e,
+      );
       AppLogger.w(
         'Hardware Actuator: setZoom error (graceful degradation): $e',
       );
@@ -138,7 +147,7 @@ class HardwareActuatorDataSource {
         _lastNotice = null;
       } catch (e) {
         _isSirenActive = false;
-        _lastNotice = 'Audio speaker error on siren playback';
+        _lastNotice = _buildNotice('Audio speaker error on siren playback', e);
         AppLogger.w('Hardware Actuator: Failed to trigger siren audio: $e');
       }
     } else {
@@ -148,6 +157,15 @@ class HardwareActuatorDataSource {
         await _sirenPlayer?.stop();
       } catch (_) {}
     }
+  }
+
+  /// Builds a clean, resilient notice message independent of custom ROM vendor error text.
+  String _buildNotice(String fallbackDefault, Object error) {
+    if (error is TimeoutException) {
+      return '$fallbackDefault (Driver timeout)';
+    }
+    // Universal default: immune to arbitrary ROM vendor strings or obscure codes
+    return fallbackDefault;
   }
 
   /// Collects active battery and hardware state into a domain TelemetryMessage.
