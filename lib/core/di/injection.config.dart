@@ -15,6 +15,16 @@ import 'package:injectable/injectable.dart' as _i526;
 
 import '../../features/app_role/presentation/cubit/app_role_cubit.dart'
     as _i898;
+import '../../features/discovery/data/repositories/nsd_discovery_repository_impl.dart'
+    as _i585;
+import '../../features/discovery/domain/repositories/discovery_repository.dart'
+    as _i949;
+import '../../features/discovery/domain/usecases/advertise_service_use_case.dart'
+    as _i868;
+import '../../features/discovery/domain/usecases/scan_network_nodes_use_case.dart'
+    as _i129;
+import '../../features/discovery/presentation/bloc/discovery_bloc.dart'
+    as _i937;
 import '../../features/streaming/data/datasources/local_signaling_server.dart'
     as _i489;
 import '../../features/streaming/data/datasources/signaling_client.dart'
@@ -35,6 +45,24 @@ import '../../features/streaming/domain/usecases/stop_streaming_use_case.dart'
     as _i851;
 import '../../features/streaming/presentation/bloc/streaming_bloc.dart'
     as _i279;
+import '../../features/telemetry/data/datasources/data_channel_manager.dart'
+    as _i872;
+import '../../features/telemetry/data/datasources/edge_node_telemetry_service.dart'
+    as _i140;
+import '../../features/telemetry/data/datasources/hardware_actuator_data_source.dart'
+    as _i5;
+import '../../features/telemetry/data/repositories/telemetry_repository_impl.dart'
+    as _i841;
+import '../../features/telemetry/domain/repositories/telemetry_repository.dart'
+    as _i870;
+import '../../features/telemetry/domain/usecases/broadcast_telemetry_use_case.dart'
+    as _i962;
+import '../../features/telemetry/domain/usecases/listen_actuator_commands_use_case.dart'
+    as _i234;
+import '../../features/telemetry/domain/usecases/listen_telemetry_use_case.dart'
+    as _i737;
+import '../../features/telemetry/domain/usecases/send_actuator_command_use_case.dart'
+    as _i848;
 import '../network/network_info.dart' as _i932;
 import '../platform/platform_detector.dart' as _i680;
 
@@ -55,20 +83,61 @@ extension GetItInjectableX on _i174.GetIt {
     gh.lazySingleton<_i193.WebRtcMediaDataSource>(
       () => _i193.WebRtcMediaDataSource(),
     );
+    gh.lazySingleton<_i872.DataChannelManager>(
+      () => _i872.DataChannelManager(),
+    );
+    gh.lazySingleton<_i680.PlatformDetector>(
+      () => const _i680.PlatformDetectorImpl(),
+    );
+    gh.lazySingleton<_i932.NetworkInfo>(() => _i932.NetworkInfoImpl());
+    gh.lazySingleton<_i949.IDiscoveryRepository>(
+      () => _i585.NsdDiscoveryRepositoryImpl(),
+    );
+    gh.lazySingleton<_i5.HardwareActuatorDataSource>(
+      () => _i5.HardwareActuatorDataSource(gh<_i193.WebRtcMediaDataSource>()),
+    );
+    gh.factory<_i898.AppRoleCubit>(
+      () => _i898.AppRoleCubit(gh<_i680.PlatformDetector>()),
+    );
+    gh.lazySingleton<_i868.AdvertiseServiceUseCase>(
+      () => _i868.AdvertiseServiceUseCase(gh<_i949.IDiscoveryRepository>()),
+    );
+    gh.lazySingleton<_i129.ScanNetworkNodesUseCase>(
+      () => _i129.ScanNetworkNodesUseCase(gh<_i949.IDiscoveryRepository>()),
+    );
+    gh.lazySingleton<_i870.ITelemetryRepository>(
+      () => _i841.TelemetryRepositoryImpl(gh<_i872.DataChannelManager>()),
+    );
     gh.lazySingleton<_i631.IWebRtcRepository>(
       () => _i232.WebRtcRepositoryImpl(
         mediaDataSource: gh<_i193.WebRtcMediaDataSource>(),
         signalingServer: gh<_i489.LocalSignalingServer>(),
         signalingClient: gh<_i273.SignalingClient>(),
         statsEngine: gh<_i165.WebRtcStatsIsolateEngine>(),
+        dataChannelManager: gh<_i872.DataChannelManager>(),
       ),
     );
-    gh.lazySingleton<_i680.PlatformDetector>(
-      () => const _i680.PlatformDetectorImpl(),
+    gh.factory<_i937.DiscoveryBloc>(
+      () => _i937.DiscoveryBloc(gh<_i129.ScanNetworkNodesUseCase>()),
     );
-    gh.lazySingleton<_i932.NetworkInfo>(() => _i932.NetworkInfoImpl());
-    gh.factory<_i898.AppRoleCubit>(
-      () => _i898.AppRoleCubit(gh<_i680.PlatformDetector>()),
+    gh.lazySingleton<_i962.BroadcastTelemetryUseCase>(
+      () => _i962.BroadcastTelemetryUseCase(gh<_i870.ITelemetryRepository>()),
+    );
+    gh.lazySingleton<_i234.ListenActuatorCommandsUseCase>(
+      () =>
+          _i234.ListenActuatorCommandsUseCase(gh<_i870.ITelemetryRepository>()),
+    );
+    gh.lazySingleton<_i737.ListenTelemetryUseCase>(
+      () => _i737.ListenTelemetryUseCase(gh<_i870.ITelemetryRepository>()),
+    );
+    gh.lazySingleton<_i848.SendActuatorCommandUseCase>(
+      () => _i848.SendActuatorCommandUseCase(gh<_i870.ITelemetryRepository>()),
+    );
+    gh.lazySingleton<_i140.EdgeNodeTelemetryService>(
+      () => _i140.EdgeNodeTelemetryService(
+        gh<_i5.HardwareActuatorDataSource>(),
+        gh<_i870.ITelemetryRepository>(),
+      ),
     );
     gh.factory<_i623.ConnectToPeerUseCase>(
       () => _i623.ConnectToPeerUseCase(gh<_i631.IWebRtcRepository>()),
@@ -86,6 +155,8 @@ extension GetItInjectableX on _i174.GetIt {
         connectToPeerUseCase: gh<_i623.ConnectToPeerUseCase>(),
         stopStreamingUseCase: gh<_i851.StopStreamingUseCase>(),
         networkInfo: gh<_i932.NetworkInfo>(),
+        advertiseUseCase: gh<_i868.AdvertiseServiceUseCase>(),
+        edgeTelemetryService: gh<_i140.EdgeNodeTelemetryService>(),
       ),
     );
     return this;

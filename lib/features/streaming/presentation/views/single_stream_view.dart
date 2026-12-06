@@ -7,6 +7,7 @@ import '../../../../core/theme/sentinel_theme.dart';
 import '../bloc/streaming_bloc.dart';
 import '../bloc/streaming_event.dart';
 import '../bloc/streaming_state.dart';
+import '../widgets/camera_control_toolbar.dart';
 import '../widgets/sentinel_osd_overlay.dart';
 
 /// Single Stream Receiver & Video View for Command Center (NFR-04, Task 1.4).
@@ -191,6 +192,17 @@ class _SingleStreamViewState extends State<SingleStreamView> {
                           nodeName: 'EDGE // ${state.peerId}',
                           telemetry: state.telemetry,
                           isLive: true,
+                        ),
+                        Positioned(
+                          bottom: 12,
+                          child: CameraControlToolbar(
+                            targetNodeId: state.peerId,
+                            onDisconnect: () {
+                              context.read<StreamingBloc>().add(
+                                const StopStreamRequested(),
+                              );
+                            },
+                          ),
                         ),
                       ] else if (isConnecting) ...[
                         const Column(

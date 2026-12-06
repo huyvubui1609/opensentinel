@@ -8,6 +8,10 @@ class TelemetryMessage extends Equatable {
   final bool isCharging;
   final double temperatureCelsius;
   final bool isWakelockActive;
+  final String thermalState;
+  final bool torchActive;
+  final String currentFacing;
+  final double zoomLevel;
 
   const TelemetryMessage({
     required this.nodeId,
@@ -16,6 +20,10 @@ class TelemetryMessage extends Equatable {
     required this.isCharging,
     required this.temperatureCelsius,
     required this.isWakelockActive,
+    this.thermalState = 'nominal',
+    this.torchActive = false,
+    this.currentFacing = 'back',
+    this.zoomLevel = 1.0,
   });
 
   @override
@@ -26,5 +34,9 @@ class TelemetryMessage extends Equatable {
     isCharging,
     temperatureCelsius,
     isWakelockActive,
+    thermalState,
+    torchActive,
+    currentFacing,
+    zoomLevel,
   ];
 }

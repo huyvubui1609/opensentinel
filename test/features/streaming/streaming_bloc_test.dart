@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_webrtc/flutter_webrtc.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:opensentinel/core/network/network_info.dart';
+import 'package:opensentinel/features/discovery/domain/usecases/advertise_service_use_case.dart';
 import 'package:opensentinel/features/streaming/domain/entities/stream_session.dart';
 import 'package:opensentinel/features/streaming/domain/entities/stream_telemetry.dart';
 import 'package:opensentinel/features/streaming/domain/repositories/streaming_repository.dart';
@@ -13,6 +14,7 @@ import 'package:opensentinel/features/streaming/domain/usecases/stop_streaming_u
 import 'package:opensentinel/features/streaming/presentation/bloc/streaming_bloc.dart';
 import 'package:opensentinel/features/streaming/presentation/bloc/streaming_event.dart';
 import 'package:opensentinel/features/streaming/presentation/bloc/streaming_state.dart';
+import 'package:opensentinel/features/telemetry/data/datasources/edge_node_telemetry_service.dart';
 
 class MockIWebRtcRepository extends Mock implements IWebRtcRepository {}
 
@@ -20,9 +22,15 @@ class MockNetworkInfo extends Mock implements NetworkInfo {}
 
 class MockRTCVideoRenderer extends Mock implements RTCVideoRenderer {}
 
+class MockAdvertiseServiceUseCase extends Mock implements AdvertiseServiceUseCase {}
+
+class MockEdgeNodeTelemetryService extends Mock implements EdgeNodeTelemetryService {}
+
 void main() {
   late MockIWebRtcRepository mockRepo;
   late MockNetworkInfo mockNetworkInfo;
+  late MockAdvertiseServiceUseCase mockAdvertiseUseCase;
+  late MockEdgeNodeTelemetryService mockEdgeTelemetryService;
   late StartBroadcastingUseCase startBroadcastingUseCase;
   late ConnectToPeerUseCase connectToPeerUseCase;
   late StopStreamingUseCase stopStreamingUseCase;
@@ -33,6 +41,8 @@ void main() {
   setUp(() {
     mockRepo = MockIWebRtcRepository();
     mockNetworkInfo = MockNetworkInfo();
+    mockAdvertiseUseCase = MockAdvertiseServiceUseCase();
+    mockEdgeTelemetryService = MockEdgeNodeTelemetryService();
     final mockRenderer = MockRTCVideoRenderer();
     when(() => mockRepo.localRenderer).thenReturn(mockRenderer);
     when(() => mockRepo.remoteRenderer).thenReturn(mockRenderer);
@@ -53,6 +63,17 @@ void main() {
     when(
       () => mockNetworkInfo.getLocalIpAddress(),
     ).thenAnswer((_) async => '192.168.1.150');
+    when(
+      () => mockAdvertiseUseCase.execute(
+        nodeId: any(named: 'nodeId'),
+        port: any(named: 'port'),
+      ),
+    ).thenAnswer((_) async {});
+    when(() => mockAdvertiseUseCase.stop()).thenAnswer((_) async {});
+    when(
+      () => mockEdgeTelemetryService.start(nodeId: any(named: 'nodeId')),
+    ).thenReturn(null);
+    when(() => mockEdgeTelemetryService.stop()).thenReturn(null);
 
     bloc = StreamingBloc(
       repository: mockRepo,
@@ -60,6 +81,8 @@ void main() {
       connectToPeerUseCase: connectToPeerUseCase,
       stopStreamingUseCase: stopStreamingUseCase,
       networkInfo: mockNetworkInfo,
+      advertiseUseCase: mockAdvertiseUseCase,
+      edgeTelemetryService: mockEdgeTelemetryService,
     );
   });
 

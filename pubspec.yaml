@@ -50,6 +50,12 @@ dependencies:
   permission_handler: ^11.3.1
   network_info_plus: ^6.1.1
 
+  # Local Service Discovery (mDNS / DNS-SD v5.x)
+  nsd: ^5.0.1
+
+  # Audio Feedback (Emergency Siren)
+  audioplayers: ^6.1.1
+
   # WebRTC Engine
   flutter_webrtc: ^1.7.0
 

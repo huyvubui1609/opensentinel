@@ -7,9 +7,11 @@ class AppConstants {
 
   // Network & Signaling defaults
   static const int defaultSignalingPort = 8888;
+  static const int defaultUdpBroadcastPort = 8889;
   static const String discoveryServiceType = '_opensentinel._tcp';
   static const String defaultBroadcastAddress = '255.255.255.255';
   static const String bleServiceUuid = '6e400001-b5a3-f393-e0a9-e50e24dcca9e';
+  static const String controlDataChannelLabel = 'sentinel-control';
 
   // Network Timeouts (Objectives O1 & O2)
   static const Duration discoveryTimeout = Duration(seconds: 3);

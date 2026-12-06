@@ -5,6 +5,8 @@ import 'package:injectable/injectable.dart';
 
 import '../../../../core/network/network_info.dart';
 import '../../../../core/utils/app_logger.dart';
+import '../../../discovery/domain/usecases/advertise_service_use_case.dart';
+import '../../../telemetry/data/datasources/edge_node_telemetry_service.dart';
 import '../../domain/entities/stream_telemetry.dart';
 import '../../domain/repositories/streaming_repository.dart';
 import '../../domain/usecases/connect_to_peer_use_case.dart';
@@ -20,6 +22,8 @@ class StreamingBloc extends Bloc<StreamingEvent, StreamingState> {
   final ConnectToPeerUseCase _connectToPeerUseCase;
   final StopStreamingUseCase _stopStreamingUseCase;
   final NetworkInfo _networkInfo;
+  final AdvertiseServiceUseCase _advertiseUseCase;
+  final EdgeNodeTelemetryService _edgeTelemetryService;
 
   StreamSubscription? _sessionSub;
   StreamSubscription? _telemetrySub;
@@ -30,11 +34,15 @@ class StreamingBloc extends Bloc<StreamingEvent, StreamingState> {
     required ConnectToPeerUseCase connectToPeerUseCase,
     required StopStreamingUseCase stopStreamingUseCase,
     required NetworkInfo networkInfo,
+    required AdvertiseServiceUseCase advertiseUseCase,
+    required EdgeNodeTelemetryService edgeTelemetryService,
   }) : _repository = repository,
        _startBroadcastingUseCase = startBroadcastingUseCase,
        _connectToPeerUseCase = connectToPeerUseCase,
        _stopStreamingUseCase = stopStreamingUseCase,
        _networkInfo = networkInfo,
+       _advertiseUseCase = advertiseUseCase,
+       _edgeTelemetryService = edgeTelemetryService,
        super(const StreamingInitial()) {
     on<StartBroadcastingRequested>(_onStartBroadcasting);
     on<ConnectToPeerRequested>(_onConnectToPeer);
@@ -68,6 +76,11 @@ class StreamingBloc extends Bloc<StreamingEvent, StreamingState> {
       );
 
       await _startBroadcastingUseCase(port: event.port);
+
+      // Task 2.1 & 2.3: Zero-config advertising & Hardware telemetry loop
+      final nodeId = localIp.replaceAll('.', '-');
+      await _advertiseUseCase.execute(nodeId: nodeId, port: event.port);
+      _edgeTelemetryService.start(nodeId: nodeId);
     } catch (e) {
       AppLogger.e('Failed to start broadcaster: $e');
       emit(ConnectionFailed(errorMessage: e.toString()));
@@ -103,6 +116,8 @@ class StreamingBloc extends Bloc<StreamingEvent, StreamingState> {
     Emitter<StreamingState> emit,
   ) async {
     try {
+      await _advertiseUseCase.stop();
+      _edgeTelemetryService.stop();
       await _stopStreamingUseCase();
       emit(const StreamingInitial());
     } catch (e) {
@@ -146,6 +161,8 @@ class StreamingBloc extends Bloc<StreamingEvent, StreamingState> {
 
   @override
   Future<void> close() async {
+    await _advertiseUseCase.stop();
+    _edgeTelemetryService.stop();
     await _sessionSub?.cancel();
     await _telemetrySub?.cancel();
     return super.close();

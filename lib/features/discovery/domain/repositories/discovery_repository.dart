@@ -5,6 +5,8 @@ abstract class IDiscoveryRepository {
   Future<void> startAdvertising({required String nodeId, required int port});
   Future<void> stopAdvertising();
   Stream<List<DiscoveredNode>> discoverNodes();
+  Future<void> stopDiscovery();
+  Future<void> sendDiscoveryProbe();
 }
 
 typedef DiscoveryRepository = IDiscoveryRepository;

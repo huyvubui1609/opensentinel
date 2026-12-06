@@ -9,6 +9,7 @@ import '../../domain/entities/signaling_message.dart';
 import '../../domain/entities/stream_session.dart';
 import '../../domain/entities/stream_telemetry.dart';
 import '../../domain/repositories/streaming_repository.dart';
+import '../../../telemetry/data/datasources/data_channel_manager.dart';
 import '../datasources/local_signaling_server.dart';
 import '../datasources/signaling_client.dart';
 import '../datasources/webrtc_media_data_source.dart';
@@ -21,6 +22,7 @@ class WebRtcRepositoryImpl implements IWebRtcRepository {
   final LocalSignalingServer _signalingServer;
   final SignalingClient _signalingClient;
   final WebRtcStatsIsolateEngine _statsEngine;
+  final DataChannelManager _dataChannelManager;
 
   RTCPeerConnection? _peerConnection;
   StreamSubscription? _serverSub;
@@ -43,10 +45,12 @@ class WebRtcRepositoryImpl implements IWebRtcRepository {
     required LocalSignalingServer signalingServer,
     required SignalingClient signalingClient,
     required WebRtcStatsIsolateEngine statsEngine,
+    required DataChannelManager dataChannelManager,
   }) : _mediaDataSource = mediaDataSource,
        _signalingServer = signalingServer,
        _signalingClient = signalingClient,
-       _statsEngine = statsEngine;
+       _statsEngine = statsEngine,
+       _dataChannelManager = dataChannelManager;
 
   @override
   RTCVideoRenderer get localRenderer => _mediaDataSource.localRenderer;
@@ -83,6 +87,11 @@ class WebRtcRepositoryImpl implements IWebRtcRepository {
 
     // 3. Create LAN peer connection
     _peerConnection = await _mediaDataSource.createLanPeerConnection();
+
+    // Attach data channel listener for Edge Node broadcaster
+    _peerConnection!.onDataChannel = (channel) {
+      _dataChannelManager.attachDataChannel(channel);
+    };
 
     // 4. Attach local camera tracks
     if (_mediaDataSource.localStream != null) {
@@ -133,6 +142,14 @@ class WebRtcRepositoryImpl implements IWebRtcRepository {
 
     // 1. Create LAN peer connection
     _peerConnection = await _mediaDataSource.createLanPeerConnection();
+
+    // Create sentinel-control data channel for Command Center
+    final dcInit = RTCDataChannelInit()..ordered = true;
+    final dc = await _peerConnection!.createDataChannel(
+      AppConstants.controlDataChannelLabel,
+      dcInit,
+    );
+    _dataChannelManager.attachDataChannel(dc);
 
     // 2. Listen for remote media track
     _peerConnection!.onTrack = (event) {
@@ -257,6 +274,7 @@ class WebRtcRepositoryImpl implements IWebRtcRepository {
 
   @override
   Future<void> stopStream() async {
+    _dataChannelManager.detach();
     _statsEngine.stopMonitoring();
     _serverSub?.cancel();
     _serverSub = null;
@@ -287,6 +305,7 @@ class WebRtcRepositoryImpl implements IWebRtcRepository {
   @override
   Future<void> dispose() async {
     await stopStream();
+    await _dataChannelManager.dispose();
     await _statsEngine.dispose();
     await _signalingClient.dispose();
     await _signalingServer.dispose();

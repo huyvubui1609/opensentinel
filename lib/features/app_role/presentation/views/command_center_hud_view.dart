@@ -1,12 +1,21 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:flutter_webrtc/flutter_webrtc.dart';
 
 import '../../../../core/di/injection.dart';
 import '../../../../core/theme/sentinel_theme.dart';
+import '../../../discovery/domain/entities/discovered_node.dart';
+import '../../../discovery/presentation/bloc/discovery_bloc.dart';
+import '../../../discovery/presentation/bloc/discovery_event.dart';
+import '../../../discovery/presentation/bloc/discovery_state.dart';
 import '../../../streaming/presentation/bloc/streaming_bloc.dart';
+import '../../../streaming/presentation/bloc/streaming_event.dart';
+import '../../../streaming/presentation/bloc/streaming_state.dart';
 import '../../../streaming/presentation/views/single_stream_view.dart';
+import '../../../streaming/presentation/widgets/camera_control_toolbar.dart';
+import '../../../streaming/presentation/widgets/sentinel_osd_overlay.dart';
 
-/// Tactical HUD View for Windows Desktop / Command Center.
+/// Tactical HUD View for Windows Desktop / Command Center (Task 2.1 & 2.4).
 class CommandCenterHudView extends StatefulWidget {
   const CommandCenterHudView({super.key});
 
@@ -19,11 +28,16 @@ class _CommandCenterHudViewState extends State<CommandCenterHudView> {
 
   @override
   Widget build(BuildContext context) {
-    return BlocProvider<StreamingBloc>(
-      create: (_) => getIt<StreamingBloc>(),
+    return MultiBlocProvider(
+      providers: [
+        BlocProvider<StreamingBloc>(create: (_) => getIt<StreamingBloc>()),
+        BlocProvider<DiscoveryBloc>(
+          create: (_) => getIt<DiscoveryBloc>()..add(const StartDiscovery()),
+        ),
+      ],
       child: LayoutBuilder(
         builder: (context, constraints) {
-          final isWide = constraints.maxWidth > 900;
+          final isWide = constraints.maxWidth > 950;
 
           return Padding(
             padding: const EdgeInsets.all(16.0),
@@ -32,19 +46,22 @@ class _CommandCenterHudViewState extends State<CommandCenterHudView> {
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
                       // Primary Surveillance Area (Focus 1x1 or Matrix 2x2)
-                      Expanded(flex: 3, child: _buildSurveillanceArea()),
+                      Expanded(flex: 3, child: _buildSurveillanceArea(context)),
                       const SizedBox(width: 16),
-                      // Operations & Telemetry Sidebar
-                      const SizedBox(width: 320, child: _OperationsSidebar()),
+                      // Operations & Discovery Sidebar
+                      const SizedBox(width: 340, child: _OperationsSidebar()),
                     ],
                   )
                 : SingleChildScrollView(
                     child: Column(
                       children: [
-                        SizedBox(height: 520, child: _buildSurveillanceArea()),
+                        SizedBox(
+                          height: 540,
+                          child: _buildSurveillanceArea(context),
+                        ),
                         const SizedBox(height: 16),
                         const SizedBox(
-                          height: 380,
+                          height: 440,
                           child: _OperationsSidebar(),
                         ),
                       ],
@@ -56,7 +73,7 @@ class _CommandCenterHudViewState extends State<CommandCenterHudView> {
     );
   }
 
-  Widget _buildSurveillanceArea() {
+  Widget _buildSurveillanceArea(BuildContext context) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -79,7 +96,7 @@ class _CommandCenterHudViewState extends State<CommandCenterHudView> {
               Text(
                 _is1x1FocusMode
                     ? 'TACTICAL FOCUS // P2P LIVE STREAM (1x1)'
-                    : 'TACTICAL MATRIX // 4 CAMERAS MONITORED (2x2)',
+                    : 'TACTICAL MATRIX // 4 CHANNELS SURVEILLANCE (2x2)',
                 style: const TextStyle(
                   fontFamily: 'monospace',
                   color: SentinelTheme.textPrimary,
@@ -138,33 +155,235 @@ class _SurveillanceGrid extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return GridView.count(
-      crossAxisCount: 2,
-      mainAxisSpacing: 12,
-      crossAxisSpacing: 12,
-      physics: const NeverScrollableScrollPhysics(),
-      children: const [
-        _FeedSlot(
-          name: 'NODE-01 // SECTOR NORTH',
-          ip: '192.168.1.101',
-          status: 'STANDBY',
+    return BlocBuilder<StreamingBloc, StreamingState>(
+      builder: (context, streamState) {
+        return BlocBuilder<DiscoveryBloc, DiscoveryState>(
+          builder: (context, discState) {
+            final nodes = discState.nodes;
+
+            return GridView.count(
+              crossAxisCount: 2,
+              mainAxisSpacing: 12,
+              crossAxisSpacing: 12,
+              physics: const NeverScrollableScrollPhysics(),
+              children: [
+                // Slot 1: Active primary feed if connected, or first discovered node
+                _buildSlot1(context, streamState, nodes),
+
+                // Slot 2: Second node or standby
+                _buildDiscoveredOrStandbySlot(
+                  context,
+                  index: 1,
+                  slotName: 'CHANNEL 02 // SECTOR EAST',
+                  nodes: nodes,
+                ),
+
+                // Slot 3: Third node or standby
+                _buildDiscoveredOrStandbySlot(
+                  context,
+                  index: 2,
+                  slotName: 'CHANNEL 03 // PERIMETER GATE',
+                  nodes: nodes,
+                ),
+
+                // Slot 4: Fourth node or standby
+                _buildDiscoveredOrStandbySlot(
+                  context,
+                  index: 3,
+                  slotName: 'CHANNEL 04 // WAREHOUSE DOCK',
+                  nodes: nodes,
+                ),
+              ],
+            );
+          },
+        );
+      },
+    );
+  }
+
+  Widget _buildSlot1(
+    BuildContext context,
+    StreamingState streamState,
+    List<DiscoveredNode> nodes,
+  ) {
+    if (streamState is ConnectedLive && streamState.renderer != null) {
+      return Container(
+        decoration: BoxDecoration(
+          color: Colors.black,
+          borderRadius: BorderRadius.circular(6),
+          border: Border.all(color: SentinelTheme.primary),
         ),
-        _FeedSlot(
-          name: 'NODE-02 // PERIMETER GATE',
-          ip: '192.168.1.102',
-          status: 'OFFLINE',
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(6),
+          child: Stack(
+            alignment: Alignment.center,
+            children: [
+              RTCVideoView(
+                streamState.renderer!,
+                objectFit: RTCVideoViewObjectFit.RTCVideoViewObjectFitContain,
+              ),
+              SentinelOsdOverlay(
+                nodeName: 'CHANNEL 01 // ${streamState.peerId}',
+                telemetry: streamState.telemetry,
+                isLive: true,
+              ),
+              Positioned(
+                bottom: 8,
+                child: CameraControlToolbar(
+                  targetNodeId: streamState.peerId,
+                  onDisconnect: () {
+                    context.read<StreamingBloc>().add(
+                      const StopStreamRequested(),
+                    );
+                  },
+                ),
+              ),
+            ],
+          ),
         ),
-        _FeedSlot(
-          name: 'NODE-03 // MAIN ENTRY',
-          ip: '192.168.1.103',
-          status: 'STANDBY',
-        ),
-        _FeedSlot(
-          name: 'NODE-04 // WAREHOUSE DOCK',
-          ip: '192.168.1.104',
-          status: 'OFFLINE',
-        ),
-      ],
+      );
+    }
+
+    if (nodes.isNotEmpty) {
+      final node = nodes.first;
+      return _StandbyNodeSlot(
+        name: node.name,
+        host: '${node.host}:${node.port}',
+        protocol: node.protocol.name.toUpperCase(),
+        onConnect: () {
+          context.read<StreamingBloc>().add(
+            ConnectToPeerRequested(
+              signalingUrl: 'ws://${node.host}:${node.port}/ws/signaling',
+            ),
+          );
+        },
+      );
+    }
+
+    return const _FeedSlot(
+      name: 'CHANNEL 01 // SECTOR NORTH',
+      ip: 'AWAITING NODE...',
+      status: 'STANDBY',
+    );
+  }
+
+  Widget _buildDiscoveredOrStandbySlot(
+    BuildContext context, {
+    required int index,
+    required String slotName,
+    required List<DiscoveredNode> nodes,
+  }) {
+    if (nodes.length > index) {
+      final node = nodes[index];
+      return _StandbyNodeSlot(
+        name: node.name,
+        host: '${node.host}:${node.port}',
+        protocol: node.protocol.name.toUpperCase(),
+        onConnect: () {
+          context.read<StreamingBloc>().add(
+            ConnectToPeerRequested(
+              signalingUrl: 'ws://${node.host}:${node.port}/ws/signaling',
+            ),
+          );
+        },
+      );
+    }
+
+    return _FeedSlot(
+      name: slotName,
+      ip: 'DISCOVERY READY',
+      status: 'STANDBY',
+    );
+  }
+}
+
+class _StandbyNodeSlot extends StatelessWidget {
+  final String name;
+  final String host;
+  final String protocol;
+  final VoidCallback onConnect;
+
+  const _StandbyNodeSlot({
+    required this.name,
+    required this.host,
+    required this.protocol,
+    required this.onConnect,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      decoration: BoxDecoration(
+        color: Colors.black,
+        borderRadius: BorderRadius.circular(6),
+        border: Border.all(color: SentinelTheme.secondary.withValues(alpha: 0.6)),
+      ),
+      child: Stack(
+        children: [
+          Center(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Icon(
+                  Icons.sensors,
+                  size: 32,
+                  color: SentinelTheme.secondary,
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  name,
+                  style: const TextStyle(
+                    fontFamily: 'monospace',
+                    color: SentinelTheme.textPrimary,
+                    fontSize: 11,
+                    fontWeight: FontWeight.bold,
+                  ),
+                  overflow: TextOverflow.ellipsis,
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  host,
+                  style: const TextStyle(
+                    fontFamily: 'monospace',
+                    color: SentinelTheme.textSecondary,
+                    fontSize: 10,
+                  ),
+                ),
+                const SizedBox(height: 10),
+                ElevatedButton.icon(
+                  style: ElevatedButton.styleFrom(
+                    visualDensity: VisualDensity.compact,
+                    padding: const EdgeInsets.symmetric(horizontal: 12),
+                  ),
+                  onPressed: onConnect,
+                  icon: const Icon(Icons.play_arrow, size: 14),
+                  label: const Text('CONNECT', style: TextStyle(fontSize: 11)),
+                ),
+              ],
+            ),
+          ),
+          Positioned(
+            top: 8,
+            right: 8,
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+              decoration: BoxDecoration(
+                color: SentinelTheme.surface,
+                borderRadius: BorderRadius.circular(4),
+              ),
+              child: Text(
+                protocol,
+                style: const TextStyle(
+                  fontFamily: 'monospace',
+                  color: SentinelTheme.primary,
+                  fontSize: 9,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
     );
   }
 }
@@ -178,11 +397,6 @@ class _FeedSlot extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final isOnline = status == 'STANDBY';
-    final accentColor = isOnline
-        ? SentinelTheme.primary
-        : SentinelTheme.textMuted;
-
     return Container(
       decoration: BoxDecoration(
         color: Colors.black,
@@ -198,14 +412,14 @@ class _FeedSlot extends StatelessWidget {
                 Icon(
                   Icons.videocam_outlined,
                   size: 32,
-                  color: accentColor.withValues(alpha: 0.5),
+                  color: SentinelTheme.textMuted.withValues(alpha: 0.5),
                 ),
                 const SizedBox(height: 6),
                 Text(
                   status,
-                  style: TextStyle(
+                  style: const TextStyle(
                     fontFamily: 'monospace',
-                    color: accentColor,
+                    color: SentinelTheme.textMuted,
                     fontSize: 11,
                     fontWeight: FontWeight.bold,
                     letterSpacing: 1.2,
@@ -264,23 +478,150 @@ class _OperationsSidebar extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
+          // Section 1: Discovered Nodes
+          Row(
+            children: [
+              const Icon(Icons.radar, size: 16, color: SentinelTheme.primary),
+              const SizedBox(width: 8),
+              const Expanded(
+                child: Text(
+                  'DISCOVERED NODES (<3s)',
+                  style: TextStyle(
+                    fontFamily: 'monospace',
+                    color: SentinelTheme.textPrimary,
+                    fontSize: 11,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+              ),
+              IconButton(
+                visualDensity: VisualDensity.compact,
+                icon: const Icon(Icons.refresh, size: 16),
+                tooltip: 'Send UDP Discovery Probe',
+                onPressed: () {
+                  context.read<DiscoveryBloc>().add(
+                    const DiscoveryProbeRequested(),
+                  );
+                },
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+
+          // Discovered Node List
+          Expanded(
+            flex: 2,
+            child: BlocBuilder<DiscoveryBloc, DiscoveryState>(
+              builder: (context, state) {
+                final nodes = state.nodes;
+                if (nodes.isEmpty) {
+                  return Container(
+                    padding: const EdgeInsets.all(12),
+                    decoration: BoxDecoration(
+                      color: Colors.black,
+                      borderRadius: BorderRadius.circular(4),
+                      border: Border.all(color: SentinelTheme.border),
+                    ),
+                    child: const Center(
+                      child: Text(
+                        'Scanning LAN for Edge Nodes...\n(mDNS & UDP Broadcast)',
+                        textAlign: TextAlign.center,
+                        style: TextStyle(
+                          fontFamily: 'monospace',
+                          color: SentinelTheme.textMuted,
+                          fontSize: 11,
+                        ),
+                      ),
+                    ),
+                  );
+                }
+
+                return Container(
+                  decoration: BoxDecoration(
+                    color: Colors.black,
+                    borderRadius: BorderRadius.circular(4),
+                    border: Border.all(color: SentinelTheme.border),
+                  ),
+                  child: ListView.separated(
+                    itemCount: nodes.length,
+                    separatorBuilder: (_, _) =>
+                        const Divider(height: 1, color: SentinelTheme.border),
+                    itemBuilder: (context, index) {
+                      final node = nodes[index];
+                      return ListTile(
+                        dense: true,
+                        contentPadding: const EdgeInsets.symmetric(
+                          horizontal: 8,
+                          vertical: 2,
+                        ),
+                        leading: Icon(
+                          node.protocol == DiscoveryProtocol.mdns
+                              ? Icons.wifi
+                              : Icons.broadcast_on_personal,
+                          size: 18,
+                          color: SentinelTheme.primary,
+                        ),
+                        title: Text(
+                          node.name,
+                          style: const TextStyle(
+                            fontFamily: 'monospace',
+                            color: SentinelTheme.textPrimary,
+                            fontWeight: FontWeight.bold,
+                            fontSize: 11,
+                          ),
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                        subtitle: Text(
+                          '${node.host}:${node.port} [${node.protocol.name.toUpperCase()}]',
+                          style: const TextStyle(
+                            fontFamily: 'monospace',
+                            color: SentinelTheme.textSecondary,
+                            fontSize: 10,
+                          ),
+                        ),
+                        trailing: ElevatedButton(
+                          style: ElevatedButton.styleFrom(
+                            visualDensity: VisualDensity.compact,
+                            padding: const EdgeInsets.symmetric(horizontal: 8),
+                          ),
+                          onPressed: () {
+                            context.read<StreamingBloc>().add(
+                              ConnectToPeerRequested(
+                                signalingUrl:
+                                    'ws://${node.host}:${node.port}/ws/signaling',
+                              ),
+                            );
+                          },
+                          child: const Text('VIEW', style: TextStyle(fontSize: 10)),
+                        ),
+                      );
+                    },
+                  ),
+                );
+              },
+            ),
+          ),
+          const SizedBox(height: 12),
+
+          // Section 2: Tactical Logs
           const Row(
             children: [
-              Icon(Icons.terminal, size: 16, color: SentinelTheme.primary),
+              Icon(Icons.terminal, size: 16, color: SentinelTheme.secondary),
               SizedBox(width: 8),
               Text(
                 'TACTICAL LOGS',
                 style: TextStyle(
                   fontFamily: 'monospace',
                   color: SentinelTheme.textPrimary,
-                  fontSize: 12,
+                  fontSize: 11,
                   fontWeight: FontWeight.bold,
                 ),
               ),
             ],
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: 8),
           Expanded(
+            flex: 1,
             child: Container(
               padding: const EdgeInsets.all(8),
               decoration: BoxDecoration(
@@ -291,24 +632,19 @@ class _OperationsSidebar extends StatelessWidget {
               child: ListView(
                 children: const [
                   _LogItem(
-                    time: '12:00:01',
-                    msg: 'Command Center booted.',
+                    time: 'HUD',
+                    msg: 'Discovery engine active (O2 < 3s).',
                     color: SentinelTheme.primary,
                   ),
                   _LogItem(
-                    time: '12:00:02',
-                    msg: 'WebRTC P2P engine initialized.',
+                    time: 'HUD',
+                    msg: 'RTCDataChannel "sentinel-control" ready.',
                     color: SentinelTheme.secondary,
                   ),
                   _LogItem(
-                    time: '12:00:05',
-                    msg: 'Ready for LAN signaling handshake.',
+                    time: 'HUD',
+                    msg: 'Zero-cloud LAN pipeline operational.',
                     color: SentinelTheme.textSecondary,
-                  ),
-                  _LogItem(
-                    time: '12:00:08',
-                    msg: 'Zero active intrusions reported.',
-                    color: SentinelTheme.primary,
                   ),
                 ],
               ),
@@ -316,9 +652,11 @@ class _OperationsSidebar extends StatelessWidget {
           ),
           const SizedBox(height: 12),
           ElevatedButton.icon(
-            onPressed: () {},
+            onPressed: () {
+              context.read<DiscoveryBloc>().add(const StartDiscovery());
+            },
             icon: const Icon(Icons.radar, size: 16),
-            label: const Text('DISCOVER NODES (mDNS)'),
+            label: const Text('RE-SCAN LAN NODES'),
           ),
         ],
       ),

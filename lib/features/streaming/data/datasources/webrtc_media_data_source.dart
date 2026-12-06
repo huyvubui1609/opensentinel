@@ -25,6 +25,13 @@ class WebRtcMediaDataSource {
   MediaStream? get localStream => _localStream;
   MediaStream? get remoteStream => _remoteStream;
 
+  MediaStreamTrack? get activeVideoTrack {
+    if (_localStream != null && _localStream!.getVideoTracks().isNotEmpty) {
+      return _localStream!.getVideoTracks().first;
+    }
+    return null;
+  }
+
   /// Initializes the WebRTC renderers.
   Future<void> initRenderers() async {
     if (_localRenderer == null) {
