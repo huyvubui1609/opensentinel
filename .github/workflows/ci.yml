@@ -1,0 +1,71 @@
+name: OpenSentinel CI/CD Pipeline
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+  workflow_dispatch:
+
+jobs:
+  quality_gate:
+    name: Code Quality & Automated Tests
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Setup Java Development Kit
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'zulu'
+          java-version: '17'
+
+      - name: Setup Flutter SDK
+        uses: subosito/flutter-action@v2
+        with:
+          channel: 'stable'
+          cache: true
+
+      - name: Install Dependencies
+        run: flutter pub get
+
+      - name: Verify Code Generation
+        run: dart run build_runner build --delete-conflicting-outputs
+
+      - name: Static Code Analysis (Zero Warnings)
+        run: flutter analyze
+
+      - name: Run Unit & Widget Test Suite (77 Tests)
+        run: flutter test --no-pub
+
+  build_verification:
+    name: Build Verification (Android & Web)
+    needs: quality_gate
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Setup Java Development Kit
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'zulu'
+          java-version: '17'
+
+      - name: Setup Flutter SDK
+        uses: subosito/flutter-action@v2
+        with:
+          channel: 'stable'
+          cache: true
+
+      - name: Install Dependencies
+        run: flutter pub get
+
+      - name: Build Web Client (Field Monitor)
+        run: flutter build web --release
+
+      - name: Build Android APK (Edge Node)
+        run: flutter build apk --debug
