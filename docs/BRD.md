@@ -7,7 +7,7 @@
 * **Tên dự án:** OpenSentinel – Open-Source Edge Surveillance & Mission Control Platform
 * **Loại hình:** Nền tảng mã nguồn mở (Open-Source), Phi thương mại (Non-Commercial)
 * **Đối tượng phục vụ:** Sinh viên, nhà nghiên cứu kỹ thuật số, cộng đồng bảo mật & IoT
-* **Phiên bản:** 1.1.0 (Bổ sung Tech Stack & Architectural Decisions)
+* **Phiên bản:** 1.2.0 (Cập nhật Local Database sang Drift ORM)
 * **Ngày phát hành:** Tháng 12/2026
 
 ---
@@ -84,7 +84,7 @@ flowchart LR
         BLE_Client["BLE Central Scanner"]
         RTC_Desk["WebRTC Peer (Viewer)"]
         UI_Grid["Multi-View Dashboard & Telemetry"]
-        Storage["Local Evidence Storage (SQLite)"]
+        Storage["Local Evidence Storage (Drift / SQLite)"]
     end
 
     subgraph WebObserver ["Field Monitor (Web Browser)"]
@@ -129,7 +129,7 @@ flowchart LR
   * Gửi lệnh tức thời qua WebRTC DataChannel (kích hoạt đèn chiếu sáng, đổi camera, xoay màn hình).
   * Tiếp nhận trạng thái phần cứng của thiết bị di động (Mức pin, nhiệt độ thiết bị, trạng thái sạc).
 * **FR-10 (Evidence Capture & Local Storage):**
-  * Cho phép người vận hành chụp ảnh tĩnh hoặc quay lưu trực tiếp luồng video vào ổ đĩa máy tính Windows định dạng MP4 tiêu chuẩn và lập chỉ mục nhật ký vào cơ sở dữ liệu SQLite cục bộ.
+  * Cho phép người vận hành chụp ảnh tĩnh hoặc quay lưu trực tiếp luồng video vào ổ đĩa máy tính Windows định dạng MP4 tiêu chuẩn và lập chỉ mục nhật ký vào cơ sở dữ liệu Drift (lõi SQLite) cục bộ.
 
 #### 5.3. Phân hệ Field Monitor (Web Browser Application)
 * **FR-11 (Zero-Install Monitoring):**
@@ -177,7 +177,7 @@ flowchart LR
 | :--- | :--- | :--- |
 | **Giai đoạn 1 (Milestone 1)**<br>*Core Streaming & Architecture* | Thiết lập đường truyền P2P và cấu trúc Clean Architecture chuẩn | - Cấu hình DI (`get_it`), BLoC Core.<br>- Kết nối WebRTC 1-1 ổn định (Android <-> Windows/Web).<br>- Tách Isolate cho thống kê băng thông (FPS, Latency, Bitrate). |
 | **Giai đoạn 2 (Milestone 2)**<br>*Discovery & Remote Control* | Tự động hóa phát hiện thiết bị và điều khiển phần cứng | - Tích hợp mDNS (`nsd`) quét thiết bị tự động trên LAN.<br>- WebRTC DataChannel điều khiển Flash, Camera Switch, Zoom.<br>- Bảng điều khiển đa luồng trên Windows Desktop. |
-| **Giai đoạn 3 (Milestone 3)**<br>*BLE Pairing & Local Evidence* | Hoàn thiện ngoại vi và ghi bằng chứng cục bộ | - Ghép đôi tầm gần qua BLE (`flutter_reactive_ble` / `win_ble`).<br>- Ghi hình video MP4 và lưu nhật ký sự kiện vào SQLite cục bộ.<br>- Hook xử lý Edge AI trên Isolate. |
+| **Giai đoạn 3 (Milestone 3)**<br>*BLE Pairing & Local Evidence* | Hoàn thiện ngoại vi và ghi bằng chứng cục bộ | - Ghép đôi tầm gần qua BLE (`flutter_reactive_ble` / `win_ble`).<br>- Ghi hình video MP4 và lưu nhật ký sự kiện vào cơ sở dữ liệu Drift ORM (lõi SQLite).<br>- Hook xử lý Edge AI trên Isolate. |
 
 ---
 
@@ -196,5 +196,5 @@ Phần này ghi nhận các quyết định công nghệ then chốt, đáp ứn
 | **Giao tiếp ngoại vi tầm gần (BLE)** | **`flutter_reactive_ble` (Android) / `win_ble` (Windows)** | Chuẩn hóa truyền thông Bluetooth Low Energy với Custom GATT Services để xác thực vật lý thiết bị và đo RSSI khoảng cách gần trước khi cấp quyền stream. | Android, Windows |
 | **Xử lý bất đồng bộ & Đa luồng** | **Dart Isolates (`compute` / `Isolate.spawn`)** | Giải phóng Main UI Thread khỏi các tác vụ tính toán nặng (decode thống kê RTP, phân tích frame ảnh, nén video ghi đĩa), ngăn ngừa hiện tượng drop frame hoặc giật lag giao diện. | Android, Windows |
 | **Giao tiếp phần cứng mức thấp** | **Platform Channels & Dart FFI** | Kết nối trực tiếp với các native API của hệ điều hành (Android Camera2 / Wakelock API; Windows Win32 WinHost controls) khi Flutter framework không hỗ trợ sẵn. | Android, Windows |
-| **Cơ sở dữ liệu cục bộ (Local Storage)** | **SQLite / `sqflite_common_ffi`** | Lưu trữ phi tập trung danh sách camera tin cậy, nhật ký sự kiện và metadata bằng chứng (Evidence log) với tốc độ truy xuất cao, không phụ thuộc dịch vụ ngoài. | Windows, Android |
+| **Cơ sở dữ liệu cục bộ (Local Storage)** | **Drift (`drift` + `sqlite3_flutter_libs` / WASM)** | ORM kiểu dữ liệu tĩnh (Type-safe) trên nền SQLite. Tự động kiểm tra cú pháp truy vấn lúc compile, hỗ trợ luồng dữ liệu phản ứng (Reactive Streams `watch()`), chạy mượt mà đa nền tảng qua FFI (Windows/Android) và Web (WASM/IndexedDB). | Toàn hệ thống (Android, Windows, Web) |
 | **Edge Analytics Hook (AI Ready)** | **`tflite_flutter` (In-Isolate Execution)** | Thiết kế sẵn pipeline nhận frame đệm từ camera chuyển sang Isolate riêng để chạy mô hình AI nhận diện chuyển động / biển số cục bộ mà không làm chậm stream. | Android |

@@ -67,6 +67,7 @@ credentials.json
 client_secret*.json
 
 # Windows Desktop build & Visual Studio artifacts
+*.dll
 windows/flutter/ephemeral/
 *.vcxproj.user
 *.suo

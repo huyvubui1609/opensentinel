@@ -64,11 +64,18 @@ dependencies:
   shelf_web_socket: ^3.0.0
   shelf_router: ^1.1.5
   web_socket_channel: ^3.0.2
+  path_provider: 2.1.5
+  path: 1.9.1
+  image: 4.3.0
+  win_ble: 1.1.1
+  drift: ^2.34.4
+  sqlite3_flutter_libs: ^0.6.0+eol
 
 dev_dependencies:
   flutter_test:
     sdk: flutter
   flutter_lints: ^6.0.0
+  drift_dev: ^2.34.0
   injectable_generator: ^3.0.2
   build_runner: ^2.4.15
   mocktail: ^1.0.4

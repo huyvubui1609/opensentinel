@@ -10,7 +10,9 @@ class AppConstants {
   static const int defaultUdpBroadcastPort = 8889;
   static const String discoveryServiceType = '_opensentinel._tcp';
   static const String defaultBroadcastAddress = '255.255.255.255';
-  static const String bleServiceUuid = '6e400001-b5a3-f393-e0a9-e50e24dcca9e';
+  // Task 3.1: Proximity BLE Service UUID (0000FEA0-0000-1000-8000-00805F9B34FB)
+  static const String bleServiceUuid = '0000fea0-0000-1000-8000-00805f9b34fb';
+  static const int proximityRssiThreshold = -65; // dBm (~ < 2 meters)
   static const String controlDataChannelLabel = 'sentinel-control';
 
   // Network Timeouts (Objectives O1 & O2)

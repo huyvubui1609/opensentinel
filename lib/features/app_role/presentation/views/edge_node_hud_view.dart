@@ -23,8 +23,15 @@ class EdgeNodeHudView extends StatelessWidget {
   }
 }
 
-class _EdgeNodeHudBody extends StatelessWidget {
+class _EdgeNodeHudBody extends StatefulWidget {
   const _EdgeNodeHudBody();
+
+  @override
+  State<_EdgeNodeHudBody> createState() => _EdgeNodeHudBodyState();
+}
+
+class _EdgeNodeHudBodyState extends State<_EdgeNodeHudBody> {
+  bool _isStealthMode = false;
 
   @override
   Widget build(BuildContext context) {
@@ -129,6 +136,9 @@ class _EdgeNodeHudBody extends StatelessWidget {
                       ),
                       onPressed: () {
                         if (isBroadcasting) {
+                          if (_isStealthMode) {
+                            setState(() => _isStealthMode = false);
+                          }
                           context.read<StreamingBloc>().add(
                             const StopStreamRequested(),
                           );
@@ -149,6 +159,33 @@ class _EdgeNodeHudBody extends StatelessWidget {
                       ),
                     ),
                   ),
+                  if (isBroadcasting) ...[
+                    const SizedBox(width: 8),
+                    IconButton.filled(
+                      style: IconButton.styleFrom(
+                        backgroundColor: _isStealthMode
+                            ? SentinelTheme.primary
+                            : SentinelTheme.surface,
+                      ),
+                      tooltip: _isStealthMode
+                          ? 'Exit Stealth Mode'
+                          : 'Enter Stealth Mode (AMOLED Black Screen)',
+                      onPressed: () {
+                        setState(() {
+                          _isStealthMode = !_isStealthMode;
+                        });
+                      },
+                      icon: Icon(
+                        _isStealthMode
+                            ? Icons.visibility_off
+                            : Icons.nightlight_round,
+                        color: _isStealthMode
+                            ? Colors.black
+                            : SentinelTheme.textSecondary,
+                        size: 18,
+                      ),
+                    ),
+                  ],
                 ],
               ),
               const SizedBox(height: 12),
@@ -166,7 +203,7 @@ class _EdgeNodeHudBody extends StatelessWidget {
                     child: Stack(
                       alignment: Alignment.center,
                       children: [
-                        if (isBroadcasting && activeRenderer != null) ...[
+                        if (isBroadcasting && activeRenderer != null && !_isStealthMode) ...[
                           RTCVideoView(
                             activeRenderer,
                             mirror: false,
@@ -245,6 +282,51 @@ class _EdgeNodeHudBody extends StatelessWidget {
                             ],
                           ),
                         ],
+                        if (_isStealthMode)
+                          Positioned.fill(
+                            child: GestureDetector(
+                              behavior: HitTestBehavior.opaque,
+                              onDoubleTap: () {
+                                setState(() {
+                                  _isStealthMode = false;
+                                });
+                              },
+                              child: Container(
+                                color: Colors.black,
+                                alignment: Alignment.center,
+                                child: Column(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Icon(
+                                      Icons.shield_outlined,
+                                      color: Colors.white.withAlpha(20),
+                                      size: 48,
+                                    ),
+                                    const SizedBox(height: 12),
+                                    Text(
+                                      'STEALTH MODE ACTIVE // AMOLED 0-NIT',
+                                      style: TextStyle(
+                                        fontFamily: 'monospace',
+                                        color: Colors.white.withAlpha(40),
+                                        fontSize: 12,
+                                        fontWeight: FontWeight.bold,
+                                        letterSpacing: 1.2,
+                                      ),
+                                    ),
+                                    const SizedBox(height: 8),
+                                    Text(
+                                      'Double-tap anywhere to exit stealth preview',
+                                      style: TextStyle(
+                                        fontFamily: 'monospace',
+                                        color: Colors.white.withAlpha(25),
+                                        fontSize: 10,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ),
+                          ),
                       ],
                     ),
                   ),

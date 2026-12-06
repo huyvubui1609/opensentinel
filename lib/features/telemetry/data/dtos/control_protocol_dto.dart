@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import '../../domain/entities/actuator_command.dart';
 import '../../domain/entities/telemetry_message.dart';
+import '../../../streaming/domain/entities/motion_event.dart';
 
 /// DTO for packaging & unpacking WebRTC DataChannel JSON messages (Task 2.2).
 /// Enforces message structure validation and payload boundaries.
@@ -10,6 +11,7 @@ class ControlProtocolDto {
 
   static const String typeCommand = 'COMMAND';
   static const String typeTelemetry = 'TELEMETRY';
+  static const String typeMotionEvent = 'MOTION_EVENT';
 
   static const String actionToggleTorch = 'TOGGLE_TORCH';
   static const String actionSwitchCamera = 'SWITCH_CAMERA';
@@ -175,6 +177,44 @@ class ControlProtocolDto {
       currentFacing: currentFacing,
       zoomLevel: zoomLevel,
       lastNotice: lastNotice,
+    );
+  }
+
+  /// Serializes a [MotionEvent] to standard JSON map.
+  static Map<String, dynamic> motionToJson(MotionEvent event) {
+    return {
+      'type': typeMotionEvent,
+      'nodeId': event.nodeId,
+      'timestamp': event.timestamp.toIso8601String(),
+      'changeRatio': event.changeRatio,
+      'changedPixels': event.changedPixels,
+      'totalSampledPixels': event.totalSampledPixels,
+      'isTriggered': event.isTriggered,
+    };
+  }
+
+  /// Deserializes a [MotionEvent] from standard JSON map.
+  static MotionEvent? motionFromJson(
+    Map<String, dynamic> json, {
+    String defaultNodeId = 'edge-node',
+  }) {
+    final nodeId = json['nodeId'] as String? ?? defaultNodeId;
+    final timestampStr = json['timestamp'] as String?;
+    final timestamp = timestampStr != null
+        ? DateTime.tryParse(timestampStr) ?? DateTime.now()
+        : DateTime.now();
+    final changeRatio = (json['changeRatio'] as num?)?.toDouble() ?? 0.0;
+    final changedPixels = json['changedPixels'] as int? ?? 0;
+    final totalSampledPixels = json['totalSampledPixels'] as int? ?? 0;
+    final isTriggered = json['isTriggered'] as bool? ?? false;
+
+    return MotionEvent(
+      nodeId: nodeId,
+      timestamp: timestamp,
+      changeRatio: changeRatio,
+      changedPixels: changedPixels,
+      totalSampledPixels: totalSampledPixels,
+      isTriggered: isTriggered,
     );
   }
 

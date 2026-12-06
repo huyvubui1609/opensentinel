@@ -1,10 +1,12 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter_webrtc/flutter_webrtc.dart';
 
 import '../../../../core/constants/app_constants.dart';
 import '../../../../core/di/injection.dart';
 import '../../../../core/theme/sentinel_theme.dart';
+import '../../../local_storage/data/datasources/evidence_recording_service.dart';
 import '../../../telemetry/domain/entities/actuator_command.dart';
 import '../../../telemetry/domain/entities/telemetry_message.dart';
 import '../../../telemetry/domain/usecases/listen_telemetry_use_case.dart';
@@ -14,11 +16,13 @@ import '../../../telemetry/domain/usecases/send_actuator_command_use_case.dart';
 /// Allows remote control of Flashlight, Camera Switch, Zoom, and Emergency Siren.
 class CameraControlToolbar extends StatefulWidget {
   final String targetNodeId;
+  final MediaStream? mediaStream;
   final VoidCallback? onDisconnect;
 
   const CameraControlToolbar({
     super.key,
     required this.targetNodeId,
+    this.mediaStream,
     this.onDisconnect,
   });
 
@@ -31,8 +35,11 @@ class _CameraControlToolbarState extends State<CameraControlToolbar> {
       getIt<SendActuatorCommandUseCase>();
   final ListenTelemetryUseCase _listenTelemetryUseCase =
       getIt<ListenTelemetryUseCase>();
+  late final EvidenceRecordingService _recordingService =
+      getIt<EvidenceRecordingService>();
 
   StreamSubscription<TelemetryMessage>? _telemetrySub;
+  StreamSubscription<bool>? _recordingSub;
 
   bool _isTorchOn = false;
   String _currentFacing = 'back';
@@ -41,10 +48,17 @@ class _CameraControlToolbarState extends State<CameraControlToolbar> {
   int _batteryLevel = 100;
   bool _isCharging = false;
   String? _lastShownNotice;
+  bool _isRecording = false;
 
   @override
   void initState() {
     super.initState();
+    _isRecording = _recordingService.isRecording;
+    _recordingSub = _recordingService.isRecordingStream.listen((rec) {
+      if (mounted) {
+        setState(() => _isRecording = rec);
+      }
+    });
     _telemetrySub = _listenTelemetryUseCase.execute().listen((msg) {
       if (mounted) {
         // Subtle HUD Toast / SnackBar when vendor camera HAL rejects or limits actuators
@@ -101,6 +115,7 @@ class _CameraControlToolbarState extends State<CameraControlToolbar> {
   @override
   void dispose() {
     _telemetrySub?.cancel();
+    _recordingSub?.cancel();
     super.dispose();
   }
 
@@ -251,6 +266,119 @@ class _CameraControlToolbarState extends State<CameraControlToolbar> {
               onPressed: () {
                 setState(() => _isSirenActive = !_isSirenActive);
                 _send(ActuatorType.siren, _isSirenActive);
+              },
+            ),
+          ),
+
+          const SizedBox(width: 4),
+          const VerticalDivider(width: 1, color: SentinelTheme.border),
+          const SizedBox(width: 4),
+
+          // Snapshot Capture Actuator (Task 3.2)
+          SizedBox(
+            width: AppConstants.minInteractiveTargetSize,
+            height: AppConstants.minInteractiveTargetSize,
+            child: IconButton(
+              iconSize: 20,
+              tooltip: 'Capture Snapshot (PNG)',
+              icon: const Icon(Icons.camera_alt, color: SentinelTheme.primary),
+              onPressed: () async {
+                try {
+                  final log = await _recordingService.captureSnapshot(
+                    nodeId: widget.targetNodeId,
+                  );
+                  if (context.mounted) {
+                    final fileName = log.filePath.split(RegExp(r'[/\\]')).last;
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(
+                        content: Text(
+                          '[EVIDENCE] Snapshot saved: $fileName',
+                          style: const TextStyle(
+                            fontFamily: 'monospace',
+                            fontSize: 11,
+                          ),
+                        ),
+                        backgroundColor: SentinelTheme.surface,
+                        duration: const Duration(seconds: 2),
+                      ),
+                    );
+                  }
+                } catch (e) {
+                  if (context.mounted) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(
+                        content: Text('Failed to capture snapshot: $e'),
+                        backgroundColor: SentinelTheme.error,
+                      ),
+                    );
+                  }
+                }
+              },
+            ),
+          ),
+
+          // MP4 Video Recording Toggle Actuator (Task 3.2)
+          SizedBox(
+            width: AppConstants.minInteractiveTargetSize,
+            height: AppConstants.minInteractiveTargetSize,
+            child: IconButton(
+              iconSize: 20,
+              tooltip: _isRecording
+                  ? 'Stop MP4 Recording'
+                  : 'Start MP4 Recording',
+              icon: Icon(
+                _isRecording ? Icons.stop_circle : Icons.fiber_manual_record,
+                color: _isRecording
+                    ? SentinelTheme.error
+                    : SentinelTheme.warning,
+              ),
+              onPressed: () async {
+                if (_isRecording) {
+                  final log = await _recordingService.stopVideoRecording();
+                  if (context.mounted && log != null) {
+                    final fileName = log.filePath.split(RegExp(r'[/\\]')).last;
+                    final sizeKb = (log.fileSize / 1024).toStringAsFixed(1);
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(
+                        content: Text(
+                          '[EVIDENCE] Video Saved: $fileName ($sizeKb KB)',
+                          style: const TextStyle(
+                            fontFamily: 'monospace',
+                            fontSize: 11,
+                          ),
+                        ),
+                        backgroundColor: SentinelTheme.surface,
+                        duration: const Duration(seconds: 3),
+                      ),
+                    );
+                  }
+                } else {
+                  final stream = widget.mediaStream;
+                  if (stream == null) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(
+                        content: Text('No active MediaStream available for recording'),
+                        backgroundColor: SentinelTheme.warning,
+                      ),
+                    );
+                    return;
+                  }
+                  try {
+                    await _recordingService.startVideoRecording(
+                      mediaStream: stream,
+                      nodeId: widget.targetNodeId,
+                    );
+                  } catch (e) {
+                    if (context.mounted) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(
+                          content: Text('Failed to start recording: $e'),
+                          backgroundColor: SentinelTheme.error,
+                        ),
+                      );
+                    }
+                  }
+                }
               },
             ),
           ),

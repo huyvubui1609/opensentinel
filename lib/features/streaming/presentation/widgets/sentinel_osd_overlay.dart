@@ -8,6 +8,7 @@ class SentinelOsdOverlay extends StatelessWidget {
   final String nodeName;
   final StreamTelemetry telemetry;
   final bool isLive;
+  final bool isRecording;
   final VoidCallback? onToggleFullscreen;
 
   const SentinelOsdOverlay({
@@ -15,6 +16,7 @@ class SentinelOsdOverlay extends StatelessWidget {
     required this.nodeName,
     required this.telemetry,
     this.isLive = true,
+    this.isRecording = false,
     this.onToggleFullscreen,
   });
 
@@ -82,18 +84,46 @@ class SentinelOsdOverlay extends StatelessWidget {
                     decoration: BoxDecoration(
                       color: SentinelTheme.surface.withValues(alpha: 0.85),
                       borderRadius: BorderRadius.circular(4),
-                      border: Border.all(color: SentinelTheme.border),
-                    ),
-                    child: Text(
-                      isLive ? 'REC [LIVE]' : 'OFFLINE',
-                      style: TextStyle(
-                        fontFamily: 'monospace',
-                        color: isLive
-                            ? SentinelTheme.primary
-                            : SentinelTheme.textMuted,
-                        fontSize: 11,
-                        fontWeight: FontWeight.bold,
+                      border: Border.all(
+                        color: isRecording ? SentinelTheme.error : SentinelTheme.border,
                       ),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        if (isRecording) ...[
+                          Container(
+                            width: 8,
+                            height: 8,
+                            decoration: const BoxDecoration(
+                              color: SentinelTheme.error,
+                              shape: BoxShape.circle,
+                            ),
+                          ),
+                          const SizedBox(width: 6),
+                          const Text(
+                            'REC',
+                            style: TextStyle(
+                              fontFamily: 'monospace',
+                              color: SentinelTheme.error,
+                              fontSize: 11,
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                        ],
+                        Text(
+                          isLive ? (isRecording ? '[STREAM]' : 'REC [LIVE]') : 'OFFLINE',
+                          style: TextStyle(
+                            fontFamily: 'monospace',
+                            color: isLive
+                                ? SentinelTheme.primary
+                                : SentinelTheme.textMuted,
+                            fontSize: 11,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                      ],
                     ),
                   ),
                 ],

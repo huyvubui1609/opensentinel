@@ -4,10 +4,13 @@ import 'package:flutter_webrtc/flutter_webrtc.dart';
 
 import '../../../../core/di/injection.dart';
 import '../../../../core/theme/sentinel_theme.dart';
+import '../../../discovery/domain/entities/ble_device_info.dart';
 import '../../../discovery/domain/entities/discovered_node.dart';
+import '../../../discovery/domain/services/ble_proximity_service.dart';
 import '../../../discovery/presentation/bloc/discovery_bloc.dart';
 import '../../../discovery/presentation/bloc/discovery_event.dart';
 import '../../../discovery/presentation/bloc/discovery_state.dart';
+import '../../../local_storage/presentation/views/evidence_gallery_view.dart';
 import '../../../streaming/presentation/bloc/streaming_bloc.dart';
 import '../../../streaming/presentation/bloc/streaming_event.dart';
 import '../../../streaming/presentation/bloc/streaming_state.dart';
@@ -49,7 +52,12 @@ class _CommandCenterHudViewState extends State<CommandCenterHudView> {
                       Expanded(flex: 3, child: _buildSurveillanceArea(context)),
                       const SizedBox(width: 16),
                       // Operations & Discovery Sidebar
-                      const SizedBox(width: 340, child: _OperationsSidebar()),
+                      SizedBox(
+                        width: 340,
+                        child: _OperationsSidebar(
+                          onOpenGallery: () => _openEvidenceGallery(context),
+                        ),
+                      ),
                     ],
                   )
                 : SingleChildScrollView(
@@ -60,15 +68,35 @@ class _CommandCenterHudViewState extends State<CommandCenterHudView> {
                           child: _buildSurveillanceArea(context),
                         ),
                         const SizedBox(height: 16),
-                        const SizedBox(
+                        SizedBox(
                           height: 440,
-                          child: _OperationsSidebar(),
+                          child: _OperationsSidebar(
+                            onOpenGallery: () => _openEvidenceGallery(context),
+                          ),
                         ),
                       ],
                     ),
                   ),
           );
         },
+      ),
+    );
+  }
+
+  void _openEvidenceGallery(BuildContext context) {
+    showDialog(
+      context: context,
+      builder: (ctx) => Dialog(
+        backgroundColor: SentinelTheme.surface,
+        insetPadding: const EdgeInsets.all(24),
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(8),
+          child: const SizedBox(
+            width: 1000,
+            height: 700,
+            child: EvidenceGalleryView(),
+          ),
+        ),
       ),
     );
   }
@@ -93,18 +121,42 @@ class _CommandCenterHudViewState extends State<CommandCenterHudView> {
                 color: SentinelTheme.primary,
               ),
               const SizedBox(width: 8),
-              Text(
-                _is1x1FocusMode
-                    ? 'TACTICAL FOCUS // P2P LIVE STREAM (1x1)'
-                    : 'TACTICAL MATRIX // 4 CHANNELS SURVEILLANCE (2x2)',
-                style: const TextStyle(
-                  fontFamily: 'monospace',
-                  color: SentinelTheme.textPrimary,
-                  fontSize: 12,
-                  fontWeight: FontWeight.bold,
+              Expanded(
+                child: Text(
+                  _is1x1FocusMode
+                      ? 'TACTICAL FOCUS // P2P LIVE STREAM (1x1)'
+                      : 'TACTICAL MATRIX // 4 CHANNELS (2x2)',
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontFamily: 'monospace',
+                    color: SentinelTheme.textPrimary,
+                    fontSize: 12,
+                    fontWeight: FontWeight.bold,
+                  ),
                 ),
               ),
-              const Spacer(),
+              const SizedBox(width: 8),
+              // Evidence Gallery Modal Launcher (Task 3.3)
+              ElevatedButton.icon(
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: SentinelTheme.surface,
+                  foregroundColor: SentinelTheme.primary,
+                  side: const BorderSide(color: SentinelTheme.border),
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                  visualDensity: VisualDensity.compact,
+                ),
+                icon: const Icon(Icons.photo_library_outlined, size: 16),
+                label: const Text(
+                  'EVIDENCE GALLERY',
+                  style: TextStyle(
+                    fontFamily: 'monospace',
+                    fontSize: 11,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+                onPressed: () => _openEvidenceGallery(context),
+              ),
+              const SizedBox(width: 8),
               // View switcher toggle buttons
               IconButton(
                 visualDensity: VisualDensity.compact,
@@ -231,6 +283,7 @@ class _SurveillanceGrid extends StatelessWidget {
                 bottom: 8,
                 child: CameraControlToolbar(
                   targetNodeId: streamState.peerId,
+                  mediaStream: streamState.renderer?.srcObject,
                   onDisconnect: () {
                     context.read<StreamingBloc>().add(
                       const StopStreamRequested(),
@@ -463,8 +516,274 @@ class _FeedSlot extends StatelessWidget {
   }
 }
 
-class _OperationsSidebar extends StatelessWidget {
-  const _OperationsSidebar();
+class _OperationsSidebar extends StatefulWidget {
+  final VoidCallback onOpenGallery;
+
+  const _OperationsSidebar({required this.onOpenGallery});
+
+  @override
+  State<_OperationsSidebar> createState() => _OperationsSidebarState();
+}
+
+class _OperationsSidebarState extends State<_OperationsSidebar> {
+  int _activeTab = 0; // 0: LAN, 1: BLE
+  late final BleProximityService _bleService = getIt<BleProximityService>();
+  bool _isScanningBle = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _startBleScan();
+  }
+
+  @override
+  void dispose() {
+    _bleService.stopProximityScan();
+    super.dispose();
+  }
+
+  void _startBleScan() async {
+    setState(() => _isScanningBle = true);
+    await _bleService.startProximityScan();
+  }
+
+  void _stopBleScan() async {
+    await _bleService.stopProximityScan();
+    if (mounted) setState(() => _isScanningBle = false);
+  }
+
+  Widget _buildLanDiscoveryList() {
+    return BlocBuilder<DiscoveryBloc, DiscoveryState>(
+      builder: (context, state) {
+        final nodes = state.nodes;
+        if (nodes.isEmpty) {
+          return Container(
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
+              color: Colors.black,
+              borderRadius: BorderRadius.circular(4),
+              border: Border.all(color: SentinelTheme.border),
+            ),
+            child: const Center(
+              child: Text(
+                'Scanning LAN for Edge Nodes...\n(mDNS & UDP Broadcast)',
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  fontFamily: 'monospace',
+                  color: SentinelTheme.textMuted,
+                  fontSize: 11,
+                ),
+              ),
+            ),
+          );
+        }
+
+        return Container(
+          decoration: BoxDecoration(
+            color: Colors.black,
+            borderRadius: BorderRadius.circular(4),
+            border: Border.all(color: SentinelTheme.border),
+          ),
+          child: ListView.separated(
+            itemCount: nodes.length,
+            separatorBuilder: (_, _) =>
+                const Divider(height: 1, color: SentinelTheme.border),
+            itemBuilder: (context, index) {
+              final node = nodes[index];
+              return ListTile(
+                dense: true,
+                contentPadding: const EdgeInsets.symmetric(
+                  horizontal: 8,
+                  vertical: 2,
+                ),
+                leading: Icon(
+                  node.protocol == DiscoveryProtocol.mdns
+                      ? Icons.wifi
+                      : Icons.broadcast_on_personal,
+                  size: 18,
+                  color: SentinelTheme.primary,
+                ),
+                title: Text(
+                  node.name,
+                  style: const TextStyle(
+                    fontFamily: 'monospace',
+                    color: SentinelTheme.textPrimary,
+                    fontWeight: FontWeight.bold,
+                    fontSize: 11,
+                  ),
+                  overflow: TextOverflow.ellipsis,
+                ),
+                subtitle: Text(
+                  '${node.host}:${node.port} [${node.protocol.name.toUpperCase()}]',
+                  style: const TextStyle(
+                    fontFamily: 'monospace',
+                    color: SentinelTheme.textSecondary,
+                    fontSize: 10,
+                  ),
+                ),
+                trailing: ElevatedButton(
+                  style: ElevatedButton.styleFrom(
+                    visualDensity: VisualDensity.compact,
+                    padding: const EdgeInsets.symmetric(horizontal: 8),
+                  ),
+                  onPressed: () {
+                    context.read<StreamingBloc>().add(
+                      ConnectToPeerRequested(
+                        signalingUrl:
+                            'ws://${node.host}:${node.port}/ws/signaling',
+                      ),
+                    );
+                  },
+                  child: const Text('VIEW', style: TextStyle(fontSize: 10)),
+                ),
+              );
+            },
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _buildBleDiscoveryList() {
+    return StreamBuilder<List<BleDeviceInfo>>(
+      stream: _bleService.discoveredBleDevices,
+      builder: (context, snapshot) {
+        final devices = snapshot.data ?? [];
+        if (devices.isEmpty) {
+          return Container(
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
+              color: Colors.black,
+              borderRadius: BorderRadius.circular(4),
+              border: Border.all(color: SentinelTheme.border),
+            ),
+            child: Center(
+              child: Text(
+                _isScanningBle
+                    ? 'Scanning for Proximity BLE Beacons...\nUUID: 0000FEA0-...\n(Bring device < 2m / >= -65dBm)'
+                    : 'BLE Scanner Standby\nClick SCAN BLE to search',
+                textAlign: TextAlign.center,
+                style: const TextStyle(
+                  fontFamily: 'monospace',
+                  color: SentinelTheme.textMuted,
+                  fontSize: 11,
+                ),
+              ),
+            ),
+          );
+        }
+
+        return Container(
+          decoration: BoxDecoration(
+            color: Colors.black,
+            borderRadius: BorderRadius.circular(4),
+            border: Border.all(color: SentinelTheme.border),
+          ),
+          child: ListView.separated(
+            itemCount: devices.length,
+            separatorBuilder: (_, _) =>
+                const Divider(height: 1, color: SentinelTheme.border),
+            itemBuilder: (context, index) {
+              final dev = devices[index];
+              final isNear = dev.isProximityEligible;
+              return ListTile(
+                dense: true,
+                contentPadding: const EdgeInsets.symmetric(
+                  horizontal: 8,
+                  vertical: 2,
+                ),
+                leading: Icon(
+                  Icons.bluetooth,
+                  size: 18,
+                  color: isNear ? SentinelTheme.primary : SentinelTheme.textMuted,
+                ),
+                title: Text(
+                  dev.name.isNotEmpty ? dev.name : dev.id,
+                  style: const TextStyle(
+                    fontFamily: 'monospace',
+                    color: SentinelTheme.textPrimary,
+                    fontWeight: FontWeight.bold,
+                    fontSize: 11,
+                  ),
+                  overflow: TextOverflow.ellipsis,
+                ),
+                subtitle: Text(
+                  'RSSI: ${dev.rssi}dBm (~${dev.estimatedDistance.toStringAsFixed(1)}m) [${dev.proximityRange.name.toUpperCase()}]',
+                  style: TextStyle(
+                    fontFamily: 'monospace',
+                    color: isNear ? SentinelTheme.primary : SentinelTheme.textSecondary,
+                    fontSize: 10,
+                  ),
+                ),
+                trailing: isNear
+                    ? ElevatedButton(
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: SentinelTheme.primary,
+                          foregroundColor: Colors.black,
+                          visualDensity: VisualDensity.compact,
+                          padding: const EdgeInsets.symmetric(horizontal: 8),
+                        ),
+                        onPressed: () async {
+                          try {
+                            await _bleService.pairDevice(device: dev);
+                            if (context.mounted) {
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                SnackBar(
+                                  content: Text(
+                                    '[SECURITY] Node ${dev.id} paired and saved to trusted_nodes!',
+                                    style: const TextStyle(
+                                      fontFamily: 'monospace',
+                                      fontSize: 11,
+                                    ),
+                                  ),
+                                  backgroundColor: SentinelTheme.surface,
+                                ),
+                              );
+                            }
+                          } catch (e) {
+                            if (context.mounted) {
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                SnackBar(
+                                  content: Text('BLE Pairing failed: $e'),
+                                  backgroundColor: SentinelTheme.error,
+                                ),
+                              );
+                            }
+                          }
+                        },
+                        child: const Text(
+                          'PAIR (<2m)',
+                          style: TextStyle(
+                            fontSize: 10,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                      )
+                    : Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 6,
+                          vertical: 4,
+                        ),
+                        decoration: BoxDecoration(
+                          border: Border.all(color: SentinelTheme.border),
+                          borderRadius: BorderRadius.circular(4),
+                        ),
+                        child: const Text(
+                          '> 2m',
+                          style: TextStyle(
+                            fontFamily: 'monospace',
+                            fontSize: 10,
+                            color: SentinelTheme.textMuted,
+                          ),
+                        ),
+                      ),
+              );
+            },
+          ),
+        );
+      },
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -478,130 +797,108 @@ class _OperationsSidebar extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          // Section 1: Discovered Nodes
+          // Section 1: Dual Tab Switcher (LAN Nodes vs Proximity BLE)
           Row(
             children: [
-              const Icon(Icons.radar, size: 16, color: SentinelTheme.primary),
-              const SizedBox(width: 8),
-              const Expanded(
-                child: Text(
-                  'DISCOVERED NODES (<3s)',
-                  style: TextStyle(
-                    fontFamily: 'monospace',
-                    color: SentinelTheme.textPrimary,
-                    fontSize: 11,
-                    fontWeight: FontWeight.bold,
+              Expanded(
+                child: InkWell(
+                  onTap: () => setState(() => _activeTab = 0),
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(vertical: 6),
+                    decoration: BoxDecoration(
+                      color: _activeTab == 0
+                          ? SentinelTheme.primary.withValues(alpha: 0.15)
+                          : Colors.transparent,
+                      borderRadius: BorderRadius.circular(4),
+                      border: Border.all(
+                        color: _activeTab == 0
+                            ? SentinelTheme.primary
+                            : SentinelTheme.border,
+                      ),
+                    ),
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Icon(
+                          Icons.radar,
+                          size: 14,
+                          color: _activeTab == 0
+                              ? SentinelTheme.primary
+                              : SentinelTheme.textMuted,
+                        ),
+                        const SizedBox(width: 6),
+                        Text(
+                          'LAN NODES',
+                          style: TextStyle(
+                            fontFamily: 'monospace',
+                            fontSize: 10,
+                            fontWeight: FontWeight.bold,
+                            color: _activeTab == 0
+                                ? SentinelTheme.primary
+                                : SentinelTheme.textMuted,
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
                 ),
               ),
-              IconButton(
-                visualDensity: VisualDensity.compact,
-                icon: const Icon(Icons.refresh, size: 16),
-                tooltip: 'Send UDP Discovery Probe',
-                onPressed: () {
-                  context.read<DiscoveryBloc>().add(
-                    const DiscoveryProbeRequested(),
-                  );
-                },
+              const SizedBox(width: 8),
+              Expanded(
+                child: InkWell(
+                  onTap: () => setState(() => _activeTab = 1),
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(vertical: 6),
+                    decoration: BoxDecoration(
+                      color: _activeTab == 1
+                          ? SentinelTheme.secondary.withValues(alpha: 0.15)
+                          : Colors.transparent,
+                      borderRadius: BorderRadius.circular(4),
+                      border: Border.all(
+                        color: _activeTab == 1
+                            ? SentinelTheme.secondary
+                            : SentinelTheme.border,
+                      ),
+                    ),
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Icon(
+                          Icons.bluetooth_searching,
+                          size: 14,
+                          color: _activeTab == 1
+                              ? SentinelTheme.secondary
+                              : SentinelTheme.textMuted,
+                        ),
+                        const SizedBox(width: 6),
+                        Text(
+                          'PROXIMITY BLE',
+                          style: TextStyle(
+                            fontFamily: 'monospace',
+                            fontSize: 10,
+                            fontWeight: FontWeight.bold,
+                            color: _activeTab == 1
+                                ? SentinelTheme.secondary
+                                : SentinelTheme.textMuted,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
               ),
             ],
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: 10),
 
-          // Discovered Node List
+          // Discovered Node List / BLE list
           Expanded(
             flex: 2,
-            child: BlocBuilder<DiscoveryBloc, DiscoveryState>(
-              builder: (context, state) {
-                final nodes = state.nodes;
-                if (nodes.isEmpty) {
-                  return Container(
-                    padding: const EdgeInsets.all(12),
-                    decoration: BoxDecoration(
-                      color: Colors.black,
-                      borderRadius: BorderRadius.circular(4),
-                      border: Border.all(color: SentinelTheme.border),
-                    ),
-                    child: const Center(
-                      child: Text(
-                        'Scanning LAN for Edge Nodes...\n(mDNS & UDP Broadcast)',
-                        textAlign: TextAlign.center,
-                        style: TextStyle(
-                          fontFamily: 'monospace',
-                          color: SentinelTheme.textMuted,
-                          fontSize: 11,
-                        ),
-                      ),
-                    ),
-                  );
-                }
-
-                return Container(
-                  decoration: BoxDecoration(
-                    color: Colors.black,
-                    borderRadius: BorderRadius.circular(4),
-                    border: Border.all(color: SentinelTheme.border),
-                  ),
-                  child: ListView.separated(
-                    itemCount: nodes.length,
-                    separatorBuilder: (_, _) =>
-                        const Divider(height: 1, color: SentinelTheme.border),
-                    itemBuilder: (context, index) {
-                      final node = nodes[index];
-                      return ListTile(
-                        dense: true,
-                        contentPadding: const EdgeInsets.symmetric(
-                          horizontal: 8,
-                          vertical: 2,
-                        ),
-                        leading: Icon(
-                          node.protocol == DiscoveryProtocol.mdns
-                              ? Icons.wifi
-                              : Icons.broadcast_on_personal,
-                          size: 18,
-                          color: SentinelTheme.primary,
-                        ),
-                        title: Text(
-                          node.name,
-                          style: const TextStyle(
-                            fontFamily: 'monospace',
-                            color: SentinelTheme.textPrimary,
-                            fontWeight: FontWeight.bold,
-                            fontSize: 11,
-                          ),
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                        subtitle: Text(
-                          '${node.host}:${node.port} [${node.protocol.name.toUpperCase()}]',
-                          style: const TextStyle(
-                            fontFamily: 'monospace',
-                            color: SentinelTheme.textSecondary,
-                            fontSize: 10,
-                          ),
-                        ),
-                        trailing: ElevatedButton(
-                          style: ElevatedButton.styleFrom(
-                            visualDensity: VisualDensity.compact,
-                            padding: const EdgeInsets.symmetric(horizontal: 8),
-                          ),
-                          onPressed: () {
-                            context.read<StreamingBloc>().add(
-                              ConnectToPeerRequested(
-                                signalingUrl:
-                                    'ws://${node.host}:${node.port}/ws/signaling',
-                              ),
-                            );
-                          },
-                          child: const Text('VIEW', style: TextStyle(fontSize: 10)),
-                        ),
-                      );
-                    },
-                  ),
-                );
-              },
-            ),
+            child: _activeTab == 0
+                ? _buildLanDiscoveryList()
+                : _buildBleDiscoveryList(),
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: 10),
 
           // Section 2: Tactical Logs
           const Row(
@@ -619,7 +916,7 @@ class _OperationsSidebar extends StatelessWidget {
               ),
             ],
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: 6),
           Expanded(
             flex: 1,
             child: Container(
@@ -650,13 +947,76 @@ class _OperationsSidebar extends StatelessWidget {
               ),
             ),
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: 10),
+
+          // Bottom Action Controls
+          if (_activeTab == 0)
+            ElevatedButton.icon(
+              onPressed: () {
+                context.read<DiscoveryBloc>().add(const StartDiscovery());
+              },
+              icon: const Icon(Icons.radar, size: 16),
+              label: const Text('RE-SCAN LAN NODES'),
+            )
+          else
+            Row(
+              children: [
+                Expanded(
+                  child: ElevatedButton.icon(
+                    onPressed: _isScanningBle ? _stopBleScan : _startBleScan,
+                    icon: Icon(
+                      _isScanningBle ? Icons.stop : Icons.bluetooth_searching,
+                      size: 16,
+                    ),
+                    label: Text(_isScanningBle ? 'STOP BLE' : 'SCAN BLE'),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                // shortcut: BLE pairing can be skipped in lab environments that rely on mDNS LAN discovery, enable strict enforcement for field deployments
+                Tooltip(
+                  message: 'Strict Proximity Policy: reject unauthenticated nodes',
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const Text(
+                        'STRICT',
+                        style: TextStyle(
+                          fontFamily: 'monospace',
+                          fontSize: 10,
+                          color: SentinelTheme.textSecondary,
+                        ),
+                      ),
+                      Switch(
+                        value: _bleService.isEnforcingPhysicalPairing,
+                        activeThumbColor: SentinelTheme.primary,
+                        materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                        onChanged: (val) {
+                          setState(() => _bleService.setEnforcePhysicalPairing(val));
+                        },
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          const SizedBox(height: 8),
           ElevatedButton.icon(
-            onPressed: () {
-              context.read<DiscoveryBloc>().add(const StartDiscovery());
-            },
-            icon: const Icon(Icons.radar, size: 16),
-            label: const Text('RE-SCAN LAN NODES'),
+            style: ElevatedButton.styleFrom(
+              backgroundColor: SentinelTheme.surface,
+              foregroundColor: SentinelTheme.primary,
+              side: const BorderSide(color: SentinelTheme.border),
+              padding: const EdgeInsets.symmetric(vertical: 10),
+            ),
+            icon: const Icon(Icons.photo_library_outlined, size: 16),
+            label: const Text(
+              'OPEN EVIDENCE GALLERY',
+              style: TextStyle(
+                fontFamily: 'monospace',
+                fontSize: 11,
+                fontWeight: FontWeight.bold,
+              ),
+            ),
+            onPressed: widget.onOpenGallery,
           ),
         ],
       ),

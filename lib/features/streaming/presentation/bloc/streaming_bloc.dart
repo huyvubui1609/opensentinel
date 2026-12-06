@@ -28,6 +28,10 @@ class StreamingBloc extends Bloc<StreamingEvent, StreamingState> {
   StreamSubscription? _sessionSub;
   StreamSubscription? _telemetrySub;
 
+  Timer? _reconnectTimer;
+  int _reconnectAttempts = 0;
+  String? _lastConnectedSignalingUrl;
+
   StreamingBloc({
     required IWebRtcRepository repository,
     required StartBroadcastingUseCase startBroadcastingUseCase,
@@ -91,12 +95,15 @@ class StreamingBloc extends Bloc<StreamingEvent, StreamingState> {
     ConnectToPeerRequested event,
     Emitter<StreamingState> emit,
   ) async {
+    _lastConnectedSignalingUrl = event.signalingUrl;
+    _reconnectTimer?.cancel();
     try {
       await _repository.initialize();
       emit(Connecting(signalingUrl: event.signalingUrl));
 
       await _connectToPeerUseCase(signalingUrl: event.signalingUrl);
 
+      _reconnectAttempts = 0;
       emit(
         ConnectedLive(
           isBroadcaster: false,
@@ -108,13 +115,34 @@ class StreamingBloc extends Bloc<StreamingEvent, StreamingState> {
     } catch (e) {
       AppLogger.e('Failed to connect to peer: $e');
       emit(ConnectionFailed(errorMessage: e.toString()));
+      _scheduleAutoReconnect();
     }
+  }
+
+  void _scheduleAutoReconnect() {
+    if (_lastConnectedSignalingUrl == null) return;
+    _reconnectTimer?.cancel();
+    _reconnectAttempts++;
+    // Exponential backoff: 1s, 2s, 4s (capped < 5s per NFR-02)
+    final delaySeconds = (_reconnectAttempts <= 1) ? 1 : (_reconnectAttempts == 2 ? 2 : 4);
+    AppLogger.w(
+      'Auto-reconnecting to $_lastConnectedSignalingUrl in ${delaySeconds}s (attempt $_reconnectAttempts)...',
+    );
+    _reconnectTimer = Timer(Duration(seconds: delaySeconds), () {
+      if (_lastConnectedSignalingUrl != null) {
+        add(ConnectToPeerRequested(signalingUrl: _lastConnectedSignalingUrl!));
+      }
+    });
   }
 
   Future<void> _onStopStream(
     StopStreamRequested event,
     Emitter<StreamingState> emit,
   ) async {
+    _reconnectTimer?.cancel();
+    _reconnectTimer = null;
+    _reconnectAttempts = 0;
+    _lastConnectedSignalingUrl = null;
     try {
       await _advertiseUseCase.stop();
       _edgeTelemetryService.stop();
@@ -154,13 +182,20 @@ class StreamingBloc extends Bloc<StreamingEvent, StreamingState> {
       }
     } else {
       if (state is ConnectedLive || state is Connecting) {
+        final wasReceiver =
+            (state is ConnectedLive && !(state as ConnectedLive).isBroadcaster) ||
+            state is Connecting;
         emit(const StreamingInitial());
+        if (wasReceiver && _lastConnectedSignalingUrl != null) {
+          _scheduleAutoReconnect();
+        }
       }
     }
   }
 
   @override
   Future<void> close() async {
+    _reconnectTimer?.cancel();
     await _advertiseUseCase.stop();
     _edgeTelemetryService.stop();
     await _sessionSub?.cancel();

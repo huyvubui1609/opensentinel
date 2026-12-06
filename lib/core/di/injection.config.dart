@@ -15,16 +15,28 @@ import 'package:injectable/injectable.dart' as _i526;
 
 import '../../features/app_role/presentation/cubit/app_role_cubit.dart'
     as _i898;
+import '../../features/discovery/data/datasources/ble_scanner_data_source.dart'
+    as _i297;
 import '../../features/discovery/data/repositories/nsd_discovery_repository_impl.dart'
     as _i585;
 import '../../features/discovery/domain/repositories/discovery_repository.dart'
     as _i949;
+import '../../features/discovery/domain/services/ble_proximity_service.dart'
+    as _i776;
 import '../../features/discovery/domain/usecases/advertise_service_use_case.dart'
     as _i868;
 import '../../features/discovery/domain/usecases/scan_network_nodes_use_case.dart'
     as _i129;
 import '../../features/discovery/presentation/bloc/discovery_bloc.dart'
     as _i937;
+import '../../features/local_storage/data/datasources/app_database.dart'
+    as _i616;
+import '../../features/local_storage/data/datasources/evidence_recording_service.dart'
+    as _i725;
+import '../../features/local_storage/data/repositories/drift_evidence_repository_impl.dart'
+    as _i518;
+import '../../features/local_storage/domain/repositories/evidence_repository.dart'
+    as _i733;
 import '../../features/streaming/data/datasources/local_signaling_server.dart'
     as _i489;
 import '../../features/streaming/data/datasources/signaling_client.dart'
@@ -77,6 +89,10 @@ extension GetItInjectableX on _i174.GetIt {
     gh.factory<_i165.WebRtcStatsIsolateEngine>(
       () => _i165.WebRtcStatsIsolateEngine(),
     );
+    gh.lazySingleton<_i297.BleScannerDataSource>(
+      () => _i297.BleScannerDataSource(),
+    );
+    gh.lazySingleton<_i616.AppDatabase>(() => _i616.AppDatabase());
     gh.lazySingleton<_i489.LocalSignalingServer>(
       () => _i489.LocalSignalingServer(),
     );
@@ -107,6 +123,9 @@ extension GetItInjectableX on _i174.GetIt {
     );
     gh.lazySingleton<_i870.ITelemetryRepository>(
       () => _i841.TelemetryRepositoryImpl(gh<_i872.DataChannelManager>()),
+    );
+    gh.lazySingleton<_i733.IStorageRepository>(
+      () => _i518.DriftEvidenceRepositoryImpl(gh<_i616.AppDatabase>()),
     );
     gh.lazySingleton<_i631.IWebRtcRepository>(
       () => _i232.WebRtcRepositoryImpl(
@@ -139,6 +158,12 @@ extension GetItInjectableX on _i174.GetIt {
         gh<_i870.ITelemetryRepository>(),
       ),
     );
+    gh.lazySingleton<_i776.BleProximityService>(
+      () => _i776.BleProximityService(
+        gh<_i297.BleScannerDataSource>(),
+        gh<_i733.IStorageRepository>(),
+      ),
+    );
     gh.factory<_i623.ConnectToPeerUseCase>(
       () => _i623.ConnectToPeerUseCase(gh<_i631.IWebRtcRepository>()),
     );
@@ -158,6 +183,9 @@ extension GetItInjectableX on _i174.GetIt {
         advertiseUseCase: gh<_i868.AdvertiseServiceUseCase>(),
         edgeTelemetryService: gh<_i140.EdgeNodeTelemetryService>(),
       ),
+    );
+    gh.lazySingleton<_i725.EvidenceRecordingService>(
+      () => _i725.EvidenceRecordingService(gh<_i733.IStorageRepository>()),
     );
     return this;
   }

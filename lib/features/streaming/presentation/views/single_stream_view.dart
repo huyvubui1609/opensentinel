@@ -1,9 +1,13 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_webrtc/flutter_webrtc.dart';
 
 import '../../../../core/constants/app_constants.dart';
+import '../../../../core/di/injection.dart';
 import '../../../../core/theme/sentinel_theme.dart';
+import '../../../local_storage/data/datasources/evidence_recording_service.dart';
 import '../bloc/streaming_bloc.dart';
 import '../bloc/streaming_event.dart';
 import '../bloc/streaming_state.dart';
@@ -20,16 +24,27 @@ class SingleStreamView extends StatefulWidget {
 
 class _SingleStreamViewState extends State<SingleStreamView> {
   late final TextEditingController _ipController;
+  late final EvidenceRecordingService _recordingService =
+      getIt<EvidenceRecordingService>();
+  StreamSubscription<bool>? _recordingSub;
+  bool _isRecording = false;
 
   @override
   void initState() {
     super.initState();
     // shortcut: manual IP fallback entry for dev debugging without mDNS, upgrade with historical node picker
     _ipController = TextEditingController(text: '127.0.0.1');
+    _isRecording = _recordingService.isRecording;
+    _recordingSub = _recordingService.isRecordingStream.listen((rec) {
+      if (mounted) {
+        setState(() => _isRecording = rec);
+      }
+    });
   }
 
   @override
   void dispose() {
+    _recordingSub?.cancel();
     _ipController.dispose();
     super.dispose();
   }
@@ -192,11 +207,13 @@ class _SingleStreamViewState extends State<SingleStreamView> {
                           nodeName: 'EDGE // ${state.peerId}',
                           telemetry: state.telemetry,
                           isLive: true,
+                          isRecording: _isRecording,
                         ),
                         Positioned(
                           bottom: 12,
                           child: CameraControlToolbar(
                             targetNodeId: state.peerId,
+                            mediaStream: state.renderer?.srcObject,
                             onDisconnect: () {
                               context.read<StreamingBloc>().add(
                                 const StopStreamRequested(),

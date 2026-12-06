@@ -5,6 +5,7 @@ import 'package:injectable/injectable.dart';
 import '../../../../core/utils/app_logger.dart';
 import '../../domain/entities/actuator_command.dart';
 import '../../domain/entities/telemetry_message.dart';
+import '../../../streaming/domain/entities/motion_event.dart';
 import '../../domain/repositories/telemetry_repository.dart';
 import '../datasources/data_channel_manager.dart';
 import '../dtos/control_protocol_dto.dart';
@@ -17,6 +18,8 @@ class TelemetryRepositoryImpl implements ITelemetryRepository {
       StreamController<TelemetryMessage>.broadcast();
   final StreamController<ActuatorCommand> _commandController =
       StreamController<ActuatorCommand>.broadcast();
+  final StreamController<MotionEvent> _motionController =
+      StreamController<MotionEvent>.broadcast();
 
   StreamSubscription? _managerSub;
 
@@ -38,6 +41,12 @@ class TelemetryRepositoryImpl implements ITelemetryRepository {
         if (telemetry != null) {
           _telemetryController.add(telemetry);
         }
+      } else if (type == ControlProtocolDto.typeMotionEvent) {
+        final motion = ControlProtocolDto.motionFromJson(json);
+        if (motion != null) {
+          _motionController.add(motion);
+          AppLogger.w('TelemetryRepository: Received MotionEvent (ratio: ${(motion.changeRatio * 100).toStringAsFixed(1)}%)');
+        }
       }
     });
   }
@@ -47,6 +56,9 @@ class TelemetryRepositoryImpl implements ITelemetryRepository {
 
   @override
   Stream<TelemetryMessage> get telemetryStream => _telemetryController.stream;
+
+  @override
+  Stream<MotionEvent> get motionEventStream => _motionController.stream;
 
   @override
   Future<void> sendCommand(ActuatorCommand command) async {
@@ -65,9 +77,16 @@ class TelemetryRepositoryImpl implements ITelemetryRepository {
     _dataChannelManager.sendJson(payload);
   }
 
+  @override
+  Future<void> sendMotionEvent(MotionEvent event) async {
+    final payload = ControlProtocolDto.motionToJson(event);
+    _dataChannelManager.sendJson(payload);
+  }
+
   Future<void> dispose() async {
     await _managerSub?.cancel();
     await _telemetryController.close();
     await _commandController.close();
+    await _motionController.close();
   }
 }
