@@ -71,4 +71,4 @@ jobs:
         run: flutter build web --release
 
       - name: Build Android APK (Edge Node)
-        run: flutter build apk --debug
+        run: flutter build apk --debug --android-skip-build-dependency-validation
