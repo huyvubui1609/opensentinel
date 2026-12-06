@@ -53,6 +53,24 @@ void main() {
       expect(node.isOnline, isTrue);
     });
 
+    test('fromUdpBeacon clamps out-of-range ports to default 8888', () {
+      final jsonLow = {
+        'type': 'SENTINEL_BEACON',
+        'id': 'edge-low',
+        'port': -5,
+      };
+      final nodeLow = DiscoveryNodeParser.fromUdpBeacon(jsonLow, '192.168.1.121');
+      expect(nodeLow!.port, 8888);
+
+      final jsonHigh = {
+        'type': 'SENTINEL_BEACON',
+        'id': 'edge-high',
+        'port': 99999,
+      };
+      final nodeHigh = DiscoveryNodeParser.fromUdpBeacon(jsonHigh, '192.168.1.122');
+      expect(nodeHigh!.port, 8888);
+    });
+
     test('fromUdpBeacon returns null for invalid type or missing id', () {
       expect(
         DiscoveryNodeParser.fromUdpBeacon({'type': 'OTHER'}, '192.168.1.1'),

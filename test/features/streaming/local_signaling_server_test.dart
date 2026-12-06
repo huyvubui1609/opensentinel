@@ -19,7 +19,7 @@ void main() {
   });
 
   group('LocalSignalingServer Tests', () {
-    test('starts and responds to HTTP GET /status', () async {
+    test('starts and responds to HTTP GET /status with CORS headers', () async {
       await server.start(port: testPort);
       expect(server.isRunning, isTrue);
       expect(server.port, testPort);
@@ -30,12 +30,25 @@ void main() {
 
       expect(response.statusCode, HttpStatus.ok);
       expect(response.headers.contentType?.mimeType, 'application/json');
+      expect(response.headers.value('access-control-allow-origin'), '*');
 
       final body = await response.transform(utf8.decoder).join();
       final data = jsonDecode(body) as Map<String, dynamic>;
 
       expect(data['status'], 'ONLINE');
       expect(data['role'], 'edgeNode');
+      client.close();
+    });
+
+    test('responds to HTTP OPTIONS /status for browser preflight', () async {
+      await server.start(port: testPort);
+      final client = HttpClient();
+      final request = await client.open('OPTIONS', '127.0.0.1', testPort, '/status');
+      final response = await request.close();
+
+      expect(response.statusCode, HttpStatus.ok);
+      expect(response.headers.value('access-control-allow-origin'), '*');
+      expect(response.headers.value('access-control-allow-methods'), contains('GET'));
       client.close();
     });
 

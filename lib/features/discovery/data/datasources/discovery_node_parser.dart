@@ -15,7 +15,8 @@ class DiscoveryNodeParser {
     final host = _resolveHost(service);
     if (host == null || host.isEmpty) return null;
 
-    final port = service.port ?? 8888;
+    final rawPort = service.port ?? 8888;
+    final port = (rawPort >= 1 && rawPort <= 65535) ? rawPort : 8888;
     final txt = service.txt;
 
     String nodeId = rawName;
@@ -62,7 +63,8 @@ class DiscoveryNodeParser {
     if (id == null || id.isEmpty) return null;
 
     final name = json['name'] as String? ?? 'OpenSentinel-$id';
-    final port = json['port'] as int? ?? 8888;
+    final rawPort = json['port'] is int ? json['port'] as int : 8888;
+    final port = (rawPort >= 1 && rawPort <= 65535) ? rawPort : 8888;
 
     return DiscoveredNode(
       id: id,

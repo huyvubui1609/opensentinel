@@ -79,6 +79,32 @@ void main() {
       expect(cmdZoom.payload, 3.0);
     });
 
+    test('commandFromJson validates and clamps zoom factor boundaries', () {
+      final jsonHighZoom = {
+        'type': 'COMMAND',
+        'action': 'SET_ZOOM',
+        'payload': {'zoomFactor': 99.0},
+      };
+      final cmdHigh = ControlProtocolDto.commandFromJson(jsonHighZoom);
+      expect(cmdHigh!.payload, 10.0);
+
+      final jsonLowZoom = {
+        'type': 'COMMAND',
+        'action': 'SET_ZOOM',
+        'payload': {'zoomFactor': -5.0},
+      };
+      final cmdLow = ControlProtocolDto.commandFromJson(jsonLowZoom);
+      expect(cmdLow!.payload, 1.0);
+
+      final jsonNanZoom = {
+        'type': 'COMMAND',
+        'action': 'SET_ZOOM',
+        'payload': {'zoomFactor': double.nan},
+      };
+      final cmdNan = ControlProtocolDto.commandFromJson(jsonNanZoom);
+      expect(cmdNan!.payload, 1.0);
+    });
+
     test('commandFromJson returns null for unknown action or invalid type', () {
       expect(
         ControlProtocolDto.commandFromJson({'type': 'OTHER', 'action': 'TOGGLE_TORCH'}),

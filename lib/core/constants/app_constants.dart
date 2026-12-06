@@ -25,6 +25,7 @@ class AppConstants {
   static const int degradedLatencyMs = 500;
 
   // Security & Trust Boundaries
+  static const int maxSignalingClients = 8; // Max concurrent LAN P2P viewers per node
   static const int maxSignalingPayloadBytes =
       65536; // 64 KB DoS protection on LAN WS
 

@@ -63,7 +63,10 @@ class ControlProtocolDto {
     final action = json['action'] as String?;
     if (action == null) return null;
 
-    final targetNodeId = (json['targetNodeId'] as String?) ?? defaultNodeId;
+    final rawTargetId = (json['targetNodeId'] as String?)?.trim();
+    final targetNodeId = (rawTargetId != null && rawTargetId.isNotEmpty && rawTargetId.length <= 128)
+        ? rawTargetId
+        : defaultNodeId;
     final rawTimestamp = json['timestamp'] as String?;
     final issuedAt = rawTimestamp != null
         ? DateTime.tryParse(rawTimestamp) ?? DateTime.now()
@@ -92,7 +95,10 @@ class ControlProtocolDto {
       case actionSetZoom:
         double zoom = 1.0;
         if (payload is Map && payload['zoomFactor'] is num) {
-          zoom = (payload['zoomFactor'] as num).toDouble();
+          final rawZoom = (payload['zoomFactor'] as num).toDouble();
+          if (rawZoom.isFinite && !rawZoom.isNaN) {
+            zoom = rawZoom.clamp(1.0, 10.0);
+          }
         }
         return ActuatorCommand(
           targetNodeId: targetNodeId,

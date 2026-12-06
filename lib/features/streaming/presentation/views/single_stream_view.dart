@@ -24,7 +24,7 @@ class _SingleStreamViewState extends State<SingleStreamView> {
   @override
   void initState() {
     super.initState();
-    // shortcut: manual IP input field, upgrade to mDNS zero-config selection in Phase 2
+    // shortcut: manual IP fallback entry for dev debugging without mDNS, upgrade with historical node picker
     _ipController = TextEditingController(text: '127.0.0.1');
   }
 

@@ -38,7 +38,14 @@ class LocalSignalingServer {
 
     final router = Router();
 
-    // Health and telemetry status endpoint
+    // Health and telemetry status endpoint with CORS support
+    const corsHeaders = {
+      'content-type': 'application/json',
+      'access-control-allow-origin': '*',
+      'access-control-allow-methods': 'GET, OPTIONS',
+      'access-control-allow-headers': 'Origin, Content-Type, Accept',
+    };
+
     router.get('/status', (Request request) {
       final body = jsonEncode({
         'status': 'ONLINE',
@@ -47,7 +54,11 @@ class LocalSignalingServer {
         'clientsConnected': _connectedClients.length,
         'timestamp': DateTime.now().toIso8601String(),
       });
-      return Response.ok(body, headers: {'content-type': 'application/json'});
+      return Response.ok(body, headers: corsHeaders);
+    });
+
+    router.options('/status', (Request request) {
+      return Response.ok('', headers: corsHeaders);
     });
 
     // WebSocket P2P signaling endpoint
@@ -55,6 +66,12 @@ class LocalSignalingServer {
       WebSocketChannel channel,
       String? protocol,
     ) {
+      if (_connectedClients.length >= AppConstants.maxSignalingClients) {
+        AppLogger.w('Signaling server rejected client: max capacity reached (${AppConstants.maxSignalingClients})');
+        channel.sink.close(1008, 'Max signaling clients reached');
+        return;
+      }
+
       _connectedClients.add(channel);
       AppLogger.i(
         'Client connected to signaling WebSocket. Total: ${_connectedClients.length}',
