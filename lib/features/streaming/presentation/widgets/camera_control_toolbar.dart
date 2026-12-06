@@ -40,12 +40,53 @@ class _CameraControlToolbarState extends State<CameraControlToolbar> {
   bool _isSirenActive = false;
   int _batteryLevel = 100;
   bool _isCharging = false;
+  String? _lastShownNotice;
 
   @override
   void initState() {
     super.initState();
     _telemetrySub = _listenTelemetryUseCase.execute().listen((msg) {
       if (mounted) {
+        // Subtle HUD Toast / SnackBar when vendor camera HAL rejects or limits actuators
+        if (msg.lastNotice != null &&
+            msg.lastNotice!.isNotEmpty &&
+            msg.lastNotice != _lastShownNotice) {
+          _lastShownNotice = msg.lastNotice;
+          ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+            SnackBar(
+              content: Row(
+                children: [
+                  const Icon(
+                    Icons.warning_amber_rounded,
+                    color: SentinelTheme.warning,
+                    size: 16,
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      '[${msg.nodeId}] ${msg.lastNotice!}',
+                      style: const TextStyle(
+                        fontFamily: 'monospace',
+                        fontSize: 12,
+                        color: SentinelTheme.textPrimary,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              backgroundColor: SentinelTheme.surface,
+              duration: const Duration(seconds: 3),
+              behavior: SnackBarBehavior.floating,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(6),
+                side: const BorderSide(color: SentinelTheme.border),
+              ),
+            ),
+          );
+        } else if (msg.lastNotice == null) {
+          _lastShownNotice = null;
+        }
+
         setState(() {
           _isTorchOn = msg.torchActive;
           _currentFacing = msg.currentFacing;

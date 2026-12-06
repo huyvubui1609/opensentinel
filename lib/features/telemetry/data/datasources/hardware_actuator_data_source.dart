@@ -14,6 +14,8 @@ import 'siren_tone_generator.dart';
 /// Controls Flashlight, Camera Switch, Zoom, Emergency Siren and Battery/Thermal telemetry.
 @lazySingleton
 class HardwareActuatorDataSource {
+  static const Duration _hardwareTimeout = Duration(milliseconds: 2000);
+
   final WebRtcMediaDataSource _mediaDataSource;
   final Battery _battery = Battery();
 
@@ -22,6 +24,7 @@ class HardwareActuatorDataSource {
   String _currentFacing = 'back';
   double _zoomLevel = 1.0;
   bool _isSirenActive = false;
+  String? _lastNotice;
 
   HardwareActuatorDataSource(this._mediaDataSource);
 
@@ -29,29 +32,40 @@ class HardwareActuatorDataSource {
   String get currentFacing => _currentFacing;
   double get zoomLevel => _zoomLevel;
   bool get isSirenActive => _isSirenActive;
+  String? get lastNotice => _lastNotice;
 
   /// Toggles or sets camera flash torch with graceful error recovery.
   Future<bool> setTorch(bool enabled) async {
     final track = _mediaDataSource.activeVideoTrack;
     if (track == null) {
       AppLogger.w('setTorch: No active video track available');
+      _lastNotice = 'No active video track';
       return false;
     }
 
     try {
-      final hasTorch = await track.hasTorch();
+      final hasTorch = await track
+          .hasTorch()
+          .timeout(_hardwareTimeout, onTimeout: () => false);
       if (hasTorch) {
-        await track.setTorch(enabled);
+        await track.setTorch(enabled).timeout(_hardwareTimeout);
         _isTorchOn = enabled;
+        _lastNotice = null;
         AppLogger.i('Hardware Actuator: Torch set to $enabled');
         return true;
       } else {
-        AppLogger.w('Hardware Actuator: Device or active camera does not support flash torch');
-        // shortcut: graceful degradation when front camera or desktop lacks flash
+        _isTorchOn = false;
+        _lastNotice = 'Flash unsupported on this camera';
+        AppLogger.w('Hardware Actuator: $_lastNotice');
+        // shortcut: graceful degradation when front camera or older device lacks flash
         return false;
       }
     } catch (e) {
-      AppLogger.w('Hardware Actuator: setTorch error (graceful degradation): $e');
+      _isTorchOn = false;
+      _lastNotice = 'Camera vendor rejected Flash while streaming';
+      AppLogger.w(
+        'Hardware Actuator: setTorch error (graceful degradation): $e',
+      );
       return false;
     }
   }
@@ -61,17 +75,22 @@ class HardwareActuatorDataSource {
     final track = _mediaDataSource.activeVideoTrack;
     if (track == null) {
       AppLogger.w('switchCamera: No active video track available');
+      _lastNotice = 'No active video track';
       return false;
     }
 
     try {
-      await Helper.switchCamera(track);
+      await Helper.switchCamera(
+        track,
+      ).timeout(const Duration(milliseconds: 3000));
       _currentFacing = _currentFacing == 'back' ? 'front' : 'back';
       _isTorchOn = false; // Flash torch disables upon front cam transition
+      _lastNotice = null;
       AppLogger.i('Hardware Actuator: Camera switched to $_currentFacing');
       return true;
     } catch (e) {
-      AppLogger.e('Hardware Actuator: Failed to switch camera: $e');
+      _lastNotice = 'Camera switch failed or second camera unavailable';
+      AppLogger.w('Hardware Actuator: Failed to switch camera: $e');
       return false;
     }
   }
@@ -81,17 +100,22 @@ class HardwareActuatorDataSource {
     final track = _mediaDataSource.activeVideoTrack;
     if (track == null) {
       AppLogger.w('setZoom: No active video track available');
+      _lastNotice = 'No active video track';
       return false;
     }
 
     final clampedZoom = zoom.clamp(1.0, 10.0);
     try {
-      await Helper.setZoom(track, clampedZoom);
+      await Helper.setZoom(track, clampedZoom).timeout(_hardwareTimeout);
       _zoomLevel = clampedZoom;
+      _lastNotice = null;
       AppLogger.i('Hardware Actuator: Digital zoom set to $_zoomLevel');
       return true;
     } catch (e) {
-      AppLogger.w('Hardware Actuator: setZoom unsupported or error: $e');
+      _lastNotice = 'Digital zoom unsupported by camera driver';
+      AppLogger.w(
+        'Hardware Actuator: setZoom error (graceful degradation): $e',
+      );
       return false;
     }
   }
@@ -108,9 +132,14 @@ class HardwareActuatorDataSource {
         await _sirenPlayer!.setReleaseMode(ReleaseMode.loop);
         await _sirenPlayer!.setVolume(1.0);
         final wavBytes = SirenToneGenerator.generateSirenWav();
-        await _sirenPlayer!.play(BytesSource(wavBytes));
+        await _sirenPlayer!
+            .play(BytesSource(wavBytes))
+            .timeout(_hardwareTimeout);
+        _lastNotice = null;
       } catch (e) {
-        AppLogger.e('Hardware Actuator: Failed to trigger siren audio: $e');
+        _isSirenActive = false;
+        _lastNotice = 'Audio speaker error on siren playback';
+        AppLogger.w('Hardware Actuator: Failed to trigger siren audio: $e');
       }
     } else {
       _isSirenActive = false;
@@ -145,6 +174,7 @@ class HardwareActuatorDataSource {
       torchActive: _isTorchOn,
       currentFacing: _currentFacing,
       zoomLevel: _zoomLevel,
+      lastNotice: _lastNotice,
     );
   }
 

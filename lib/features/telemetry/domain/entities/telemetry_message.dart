@@ -12,6 +12,7 @@ class TelemetryMessage extends Equatable {
   final bool torchActive;
   final String currentFacing;
   final double zoomLevel;
+  final String? lastNotice;
 
   const TelemetryMessage({
     required this.nodeId,
@@ -24,6 +25,7 @@ class TelemetryMessage extends Equatable {
     this.torchActive = false,
     this.currentFacing = 'back',
     this.zoomLevel = 1.0,
+    this.lastNotice,
   });
 
   @override
@@ -38,5 +40,6 @@ class TelemetryMessage extends Equatable {
     torchActive,
     currentFacing,
     zoomLevel,
+    lastNotice,
   ];
 }

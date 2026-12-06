@@ -103,6 +103,7 @@ void main() {
         torchActive: true,
         currentFacing: 'back',
         zoomLevel: 2.0,
+        lastNotice: 'Camera vendor rejected Flash while streaming',
       );
 
       final json = ControlProtocolDto.telemetryToJson(msg);
@@ -114,6 +115,10 @@ void main() {
       expect(json['torchActive'], isTrue);
       expect(json['currentFacing'], 'back');
       expect(json['zoomLevel'], 2.0);
+      expect(
+        json['lastNotice'],
+        'Camera vendor rejected Flash while streaming',
+      );
 
       final deserialized = ControlProtocolDto.telemetryFromJson(json);
       expect(deserialized, isNotNull);
@@ -124,6 +129,10 @@ void main() {
       expect(deserialized.torchActive, isTrue);
       expect(deserialized.currentFacing, 'back');
       expect(deserialized.zoomLevel, 2.0);
+      expect(
+        deserialized.lastNotice,
+        'Camera vendor rejected Flash while streaming',
+      );
     });
 
     test('parseRawJson provides 64KB DoS boundary protection', () {

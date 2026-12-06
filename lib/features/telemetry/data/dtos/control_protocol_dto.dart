@@ -129,6 +129,7 @@ class ControlProtocolDto {
       'currentFacing': message.currentFacing,
       'zoomLevel': message.zoomLevel,
       'isWakelockActive': message.isWakelockActive,
+      if (message.lastNotice != null) 'lastNotice': message.lastNotice,
     };
   }
 
@@ -154,6 +155,7 @@ class ControlProtocolDto {
     final currentFacing = json['currentFacing'] as String? ?? 'back';
     final zoomLevel = (json['zoomLevel'] as num?)?.toDouble() ?? 1.0;
     final isWakelockActive = json['isWakelockActive'] as bool? ?? true;
+    final lastNotice = json['lastNotice'] as String?;
 
     return TelemetryMessage(
       nodeId: nodeId,
@@ -166,6 +168,7 @@ class ControlProtocolDto {
       torchActive: torchActive,
       currentFacing: currentFacing,
       zoomLevel: zoomLevel,
+      lastNotice: lastNotice,
     );
   }
 
