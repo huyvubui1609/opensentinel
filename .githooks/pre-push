@@ -1,0 +1,5 @@
+#!/bin/sh
+# OpenSentinel Pre-Push Hook
+echo "🛡️ Running OpenSentinel Pre-Push Gate..."
+powershell -NoProfile -ExecutionPolicy Bypass -File ./tool/pre_commit_check.ps1
+exit $?

@@ -152,7 +152,7 @@ flutter test
 Since OpenSentinel is maintained as a focused solo project without external contributors, reject complex GitFlow, intermediate `develop` branches, and self-approved Pull Requests (YAGNI):
 
 1. **Trunk-Based on `main`:**
-   - Commit directly to `main` as soon as a task/feature passes the Quality Gate (`flutter analyze` + `flutter test`).
+   - Commit directly to `main` **CHỈ SAU KHI** đã hoàn thành và vượt qua toàn bộ **BƯỚC BẮT BUỘC TRƯỚC KHI COMMIT VÀ PUSH** bên dưới.
    - Use clear conventional commit messages:
      - `feat(phase-0): setup clean architecture and di foundation`
      - `feat(discovery): implement mdns local node advertising`
@@ -169,6 +169,38 @@ Since OpenSentinel is maintained as a focused solo project without external cont
      ```bash
      git tag -a v0.1.0-phase0 -m "Milestone: Phase 0 Architecture Foundation completed"
      ```
+
+### 🔒 BƯỚC BẮT BUỘC TRƯỚC KHI COMMIT VÀ PUSH (Mandatory Pre-Commit & Pre-Push Gate)
+> ⚠️ **NGHIÊM CẤM:** Tuyệt đối KHÔNG chạy `git commit` hay `git push` nếu chưa thực hiện đầy đủ 4 bước kiểm tra tuần tự dưới đây. Git hooks tự động tại `.githooks/` (`core.hooksPath .githooks`) sẽ lập tức chặn lệnh nếu phát hiện vi phạm.
+
+```powershell
+# Chạy script tự động hóa toàn bộ Quality & Security Gate trước khi commit/push:
+./tool/pre_commit_check.ps1
+```
+
+1. **Bước 1: Quality Gate (Phân tích tĩnh & Kiểm thử tự động 100%)**
+   - `flutter analyze`: Bắt buộc đạt **0 errors, 0 warnings** (`No issues found!`).
+   - `flutter test --no-pub`: Bắt buộc đạt **100% pass** toàn bộ unit tests.
+   - Khi có thay đổi annotation `@injectable`: Bắt buộc chạy `dart run build_runner build --delete-conflicting-outputs`.
+
+2. **Bước 2: Ponytail Audit & Review Gate (`/ponytail-review` & `/ponytail-audit`)**
+   - Rà soát tính tinh gọn: Đảm bảo diff là nhỏ nhất có thể (Shortest Working Diff, Lean, YAGNI), loại bỏ code speculative / dead code.
+   - Rà soát callers/callees: Đảm bảo thay đổi không làm vỡ các module liên quan và mọi logic rủi ro mới đều có test đi kèm.
+   - Rà soát sổ nợ kỹ thuật: Mọi đường tắt tạm thời phải được đánh dấu rõ:
+     `// shortcut: <known limit>, <when to upgrade>`
+
+3. **Bước 3: Security & Network Ports Gate (`/security-audit`)**
+   - **Rà soát cổng mạng mở:**
+     - Port 8888 (TCP): Server `shelf` phải có giới hạn client (`maxSignalingClients = 8`), kích thước payload tối đa ($\le 64\text{KB}$), CORS header cho Web Monitor.
+     - Port 8889 (UDP): Kiểm tra dải cổng hợp lệ `[1..65535]` trên mọi beacon nhận được.
+     - WebRTC dynamic ports: Tuyệt đối rỗng `iceServers: []` (Zero-Cloud Enforcer), bắt buộc mã hóa DTLS/SRTP (`DtlsSrtpKeyAgreement: true`).
+     - DataChannel: Sanitize toàn bộ input người dùng/lệnh (clamping số thực, kiểm tra `isFinite`, độ dài chuỗi $\le 128$).
+   - **Vệ sinh Git & Bí mật:**
+     - Kiểm tra [.gitignore](file:///c:/Users/Vu%20Bui/StudioProjects/opensentinel/.gitignore) và `git status` trước khi stage/commit.
+     - Tuyệt đối không stage/commit file bí mật (`.env*`, `*.pem`, `*.key`, `*.keystore`, `*.jks`, `key.properties`, `local.properties`), file bằng chứng giám sát video/audio (`*.mp4`, `*.h264`, `*.db`, `*.sqlite`) hoặc cache platform/build.
+
+4. **Bước 4: Minh bạch Báo cáo (Audit Transparency)**
+   - Trong phản hồi trước/khi commit, Agent phải xuất báo cáo tóm tắt xác nhận đã hoàn tất cả 4 bước kiểm tra trên kèm kết luận an ninh rõ ràng.
 
 ### 🛡️ Mandatory Review & Audit Constraints:
 1. **Sau mỗi lượt code xong (Per-Turn / Per-Change Gate):**
