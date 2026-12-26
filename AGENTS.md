@@ -7,7 +7,7 @@
 
 ## 1. Project Vision & Core Principles
 
-**OpenSentinel** is an open-source, non-commercial (PolyForm Noncommercial 1.0.0) **Edge Surveillance & Mission Control Platform**. It repurposes aging Android smartphones into intelligent, low-power **Edge Nodes** (cameras & environmental sensors) paired seamlessly with a **Windows Desktop Command Center** and a lightweight **Web Field Monitor** over local networks.
+**OpenSentinel** is a source-available, non-commercial (PolyForm Noncommercial 1.0.0) **Edge Surveillance & Mission Control Platform**. It repurposes aging Android smartphones as low-power **Edge Nodes** (cameras and environmental sensors), paired with a **Windows Desktop Command Center** and a lightweight **Web Field Monitor** over local networks.
 
 ### ⚠️ Strict Architectural Commandments:
 1. **Zero-Cloud & Absolute Data Sovereignty (NFR-04):**

@@ -4,8 +4,8 @@
 ---
 
 ### THÔNG TIN TÀI LIỆU
-* **Tên dự án:** OpenSentinel – Open-Source Edge Surveillance & Mission Control Platform
-* **Loại hình:** Nền tảng mã nguồn mở (Open-Source), Phi thương mại (Non-Commercial)
+* **Tên dự án:** OpenSentinel – Source-Available Edge Surveillance & Mission Control Platform
+* **Loại hình:** Nền tảng mã nguồn khả dụng (Source-Available), Phi thương mại (Non-Commercial)
 * **Đối tượng phục vụ:** Sinh viên, nhà nghiên cứu kỹ thuật số, cộng đồng bảo mật & IoT
 * **Phiên bản:** 1.2.0 (Cập nhật Local Database sang Drift ORM)
 * **Ngày phát hành:** Tháng 12/2026

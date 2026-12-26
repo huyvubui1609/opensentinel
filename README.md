@@ -1,5 +1,5 @@
 # OpenSentinel 🛡️
-> **Open-Source Edge Surveillance & Mission Control Platform**  
+> **Source-Available Edge Surveillance & Mission Control Platform**
 > Nền tảng giám sát biên thông minh và điều hành tác nghiệp thời gian thực cục bộ, đa nền tảng (Android, Windows Desktop & Web).
 
 <p align="left"><a href="https://github.com/huyvubui1609/opensentinel/actions/workflows/ci.yml"><img src="https://github.com/huyvubui1609/opensentinel/actions/workflows/ci.yml/badge.svg" height="20" style="height: 20px; vertical-align: middle;" alt="CI Pipeline" /></a> <a href="LICENSE"><img src="https://img.shields.io/badge/License-PolyForm-orange.svg" height="20" style="height: 20px; vertical-align: middle;" alt="License" /></a> <a href="https://flutter.dev"><img src="https://img.shields.io/badge/Flutter-3.41+-02569B.svg" height="20" style="height: 20px; vertical-align: middle;" alt="Flutter" /></a> <a href="https://dart.dev"><img src="https://img.shields.io/badge/Dart-3.11+-0175C2.svg" height="20" style="height: 20px; vertical-align: middle;" alt="Dart" /></a> <a href="https://drift.simonbinder.eu"><img src="https://img.shields.io/badge/Storage-Drift-blue.svg" height="20" style="height: 20px; vertical-align: middle;" alt="Drift" /></a> <a href="https://webrtc.org"><img src="https://img.shields.io/badge/Streaming-WebRTC-red.svg" height="20" style="height: 20px; vertical-align: middle;" alt="WebRTC" /></a> <img src="https://img.shields.io/badge/Tests-77%20Passed-brightgreen.svg" height="20" style="height: 20px; vertical-align: middle;" alt="Tests" /></p>
@@ -8,7 +8,7 @@
 
 ## 📖 Giới thiệu (Overview)
 
-**OpenSentinel** là một giải pháp mã nguồn mở phi thương mại phục vụ mục đích nghiên cứu, học tập và cộng đồng. Dự án giải quyết hai bài toán công nghệ then chốt:
+**OpenSentinel** là một nền tảng phi thương mại phục vụ nghiên cứu, học tập và cộng đồng. Dự án giải quyết hai bài toán công nghệ:
 1. **Tận dụng thiết bị phần cứng cũ (Circularity):** Tái sinh những chiếc smartphone Android cũ thành các camera an ninh biên thông minh (**Edge Node**) với đầy đủ tính năng thu hình WebRTC HD, đo đạc viễn trắc (telemetry), phân tích chuyển động (motion detection) và chế độ tiết kiệm pin màn hình đen (Stealth Mode).
 2. **Bảo mật tuyệt đối & Chủ quyền Dữ liệu (Zero-Cloud - NFR-04):** Hoạt động 100% trong mạng cục bộ (LAN / Ad-hoc Wi-Fi Hotspot), tuyệt đối không định tuyến qua máy chủ trung gian hay dịch vụ đám mây của bên thứ ba (`iceServers: []`), mã hóa P2P đầu cuối bằng **DTLS/SRTP**.
 
