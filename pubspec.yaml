@@ -1,5 +1,5 @@
 name: opensentinel
-description: "Open-source Edge Surveillance & Mission Control Platform with Zero-Cloud local WebRTC streaming, mDNS/BLE discovery, and Drift evidence vault."
+description: "Source-available edge surveillance and mission control platform with local WebRTC streaming, mDNS/BLE discovery, and Drift evidence vault."
 repository: https://github.com/huyvubui1609/opensentinel
 issue_tracker: https://github.com/huyvubui1609/opensentinel/issues
 publish_to: 'none' # Application project - not published to pub.dev
